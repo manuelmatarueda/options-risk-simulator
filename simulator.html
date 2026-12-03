@@ -69,13 +69,11 @@
       min-height: 465px;
       display: flex;
       flex-direction: column;
-      transition: min-height 0.2s ease;
     }
 
     .chart-canvas-wrap {
       width: 100%;
       height: 430px;
-      /* transition: height 0.2s ease; */
     }
 
     /* Downward Expansion Mode (hides Positions section, keeps left sidebar visible) */
@@ -405,18 +403,23 @@
             </div>
           </div>
 
-          <!-- BLACK SCHOLES SECTION (Coupled Volatility Numeric Input + Slider) -->
+          <!-- BLACK SCHOLES SECTION (Coupled Volatility + IV Skew Curve Modal) -->
           <div class="pt-2 mt-2 border-top border-secondary border-opacity-25">
-            <h6 class="text-uppercase text-muted fw-bold mb-2" style="font-size: 0.7rem; letter-spacing: 0.05em;">
-              <i class="fa-solid fa-calculator me-1"></i>Black Scholes
-            </h6>
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <h6 class="text-uppercase text-muted fw-bold mb-0" style="font-size: 0.7rem; letter-spacing: 0.05em;">
+                <i class="fa-solid fa-calculator me-1"></i>Black Scholes
+              </h6>
+              <button type="button" class="btn btn-outline-info btn-sm py-0 px-2" id="btnOpenSkewModal" style="font-size: 0.7rem;" title="Configure quadratic IV Skew / Smile curve across strikes">
+                <i class="fa-solid fa-wave-square me-1"></i>IV Skew
+              </button>
+            </div>
             <div class="row g-2 mb-2">
               <div class="col-6">
                 <label for="inpRiskFree" class="form-label text-muted small mb-1">Risk-Free (%)</label>
                 <input type="number" step="0.25" id="inpRiskFree" class="form-control form-control-sm font-mono">
               </div>
               <div class="col-6">
-                <label for="inpGlobalIv" class="form-label text-muted small mb-1">Volatility (%)</label>
+                <label for="inpGlobalIv" class="form-label text-muted small mb-1">ATM Vol (%)</label>
                 <input type="number" step="1" min="5" max="250" id="inpGlobalIv" class="form-control form-control-sm font-mono fw-bold">
               </div>
             </div>
@@ -424,13 +427,13 @@
             <!-- Synchronized Volatility Slider (5% to 250%, step 1) -->
             <div class="p-2 rounded" style="background-color: #0d1117; border: 1px solid #21262d;">
               <div class="d-flex justify-content-between align-items-center mb-1">
-                <label for="sliderGlobalIv" class="form-label text-muted mb-0" style="font-size: 0.72rem;">Volatility Slider</label>
+                <label for="sliderGlobalIv" class="form-label text-muted mb-0" style="font-size: 0.72rem;">ATM Volatility Slider</label>
                 <div class="d-flex align-items-center gap-1">
                   <span class="badge bg-info text-dark font-mono" id="lblGlobalIvBadge">30%</span>
                   <button type="button" class="btn btn-outline-secondary py-0 px-1" id="btnResetGlobalIv" style="font-size: 0.65rem;" title="Reset Volatility to 30%">30%</button>
                 </div>
               </div>
-              <input type="range" class="form-range" id="sliderGlobalIv" min="5" max="250" step="1" value="20">
+              <input type="range" class="form-range" id="sliderGlobalIv" min="5" max="250" step="1" value="30">
               <div class="d-flex justify-content-between text-muted font-mono" style="font-size: 0.65rem;">
                 <span>5%</span>
                 <span>125%</span>
@@ -459,7 +462,7 @@
       <!-- RIGHT COLUMN: CHART & POSITION CARDS -->
       <div class="col">
 
-        <!-- PLOTLY CHART WITH NATIVE X-AXIS ZOOM, RANGE SLIDER & DOWNWARD EXPAND -->
+        <!-- PLOTLY CHART WITH NATIVE X-AXIS ZOOM & DOWNWARD EXPAND -->
         <div class="chart-panel mb-3" id="chartPanel">
           <div class="d-flex flex-wrap justify-content-between align-items-center px-2 pb-1 gap-2">
             <span class="text-muted small">
@@ -505,15 +508,104 @@
     <div class="d-flex justify-content-between align-items-center mb-1">
       <span class="text-muted fw-semibold" style="font-size: 0.72rem;">Leg IV (%)</span>
       <div class="d-flex align-items-center gap-1">
-        <span class="badge bg-info text-dark font-mono" id="lblPopoverLegIv">20%</span>
+        <span class="badge bg-info text-dark font-mono" id="lblPopoverLegIv">30%</span>
         <button type="button" class="btn-close btn-close-white" id="btnCloseLegIvPopover" style="font-size: 0.55rem;" aria-label="Close"></button>
       </div>
     </div>
-    <input type="range" class="form-range mb-1" id="sliderPopoverLegIv" min="5" max="250" step="1" value="20">
-    <div class="d-flex justify-content-between text-muted font-mono" style="font-size: 0.65rem;">
+    <input type="range" class="form-range mb-0" id="sliderPopoverLegIv" min="5" max="250" step="1" value="30">
+    <div class="d-flex justify-content-between text-muted font-mono" style="font-size: 0.62rem;">
       <span>5%</span>
       <span>125%</span>
       <span>250%</span>
+    </div>
+  </div>
+
+  <!-- IV SKEW / SMILE CURVE MODAL (QUADRATIC MODEL + TERM STRUCTURE: IV(x, T)) -->
+  <div class="modal fade" id="skewModal" tabindex="-1" aria-labelledby="skewModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content" style="background-color: var(--bg-panel); border: 1px solid var(--border-subtle);">
+        <div class="modal-header border-bottom border-secondary border-opacity-25">
+          <h5 class="modal-title fs-6 fw-bold d-flex flex-wrap align-items-center gap-2" id="skewModalTitle">
+            <i class="fa-solid fa-wave-square text-info"></i>
+            <span>2D Volatility Surface (Skew &amp; Term Structure)</span>
+            <span class="badge bg-dark border border-secondary font-mono text-info" id="lblSkewFormula">IV(x,T) = 0x² + 0x + 30%</span>
+          </h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <div class="d-flex align-items-center gap-2">
+              <label for="selSkewRefExp" class="form-label text-muted small mb-0 fw-semibold">Ref. Exp:</label>
+              <select id="selSkewRefExp" class="form-select form-select-sm font-mono py-0" style="width: auto; min-width: 155px;" title="Select anchor expiration for ATM volatility and skew scaling"></select>
+            </div>
+            <div class="btn-group btn-group-sm" id="skewPresetsGroup">
+              <button type="button" class="btn btn-outline-secondary" data-preset="flat">Flat (BS)</button>
+              <button type="button" class="btn btn-outline-secondary" data-preset="index">Index Skew</button>
+              <button type="button" class="btn btn-outline-secondary" data-preset="calendar">Calendar Event</button>
+              <button type="button" class="btn btn-outline-secondary" data-preset="smile">Symmetric Smile</button>
+            </div>
+          </div>
+
+          <!-- Interactive Multi-Expiration Volatility Surface Plot -->
+          <div id="skewChart" style="width: 100%; height: 270px; border: 1px solid #21262d; border-radius: 0.45rem;" class="mb-3"></div>
+
+          <!-- 2x2 Surface Coefficients Controls: a (Smile), b (Skew), c (Ref ATM Vol), d (Term Slope) -->
+          <div class="row g-2">
+            <div class="col-md-6">
+              <div class="p-2 rounded h-100" style="background-color: #0d1117; border: 1px solid #21262d;">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <label for="inpSkewA" class="form-label text-muted small mb-0 fw-semibold">a — Smile (Curvature)</label>
+                  <input type="number" step="10" min="-200" max="600" id="inpSkewA" class="form-control form-control-sm font-mono text-end py-0" style="width: 78px;">
+                </div>
+                <input type="range" class="form-range" id="sliderSkewA" min="-200" max="600" step="10" value="0">
+                <div class="text-muted" style="font-size: 0.68rem;">Raises or lowers both outer wings symmetrically.</div>
+              </div>
+            </div>
+
+            <div class="col-md-6">
+              <div class="p-2 rounded h-100" style="background-color: #0d1117; border: 1px solid #21262d;">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <label for="inpSkewB" class="form-label text-muted small mb-0 fw-semibold">b — Skew (Asymmetry)</label>
+                  <input type="number" step="5" min="-200" max="200" id="inpSkewB" class="form-control form-control-sm font-mono text-end py-0" style="width: 78px;">
+                </div>
+                <input type="range" class="form-range" id="sliderSkewB" min="-200" max="200" step="5" value="0">
+                <div class="text-muted" style="font-size: 0.68rem;">Negative (&lt;0): higher IV on lower strikes (indices).</div>
+              </div>
+            </div>
+
+            <div class="col-md-6">
+              <div class="p-2 rounded h-100" style="background-color: #0d1117; border: 1px solid #21262d;">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <label for="inpSkewC" class="form-label text-muted small mb-0 fw-semibold">c — Ref ATM Vol (%)</label>
+                  <input type="number" step="1" min="5" max="250" id="inpSkewC" class="form-control form-control-sm font-mono text-end py-0" style="width: 78px;">
+                </div>
+                <input type="range" class="form-range" id="sliderSkewC" min="5" max="250" step="1" value="30">
+                <div class="text-muted" style="font-size: 0.68rem;">ATM volatility at the reference expiration.</div>
+              </div>
+            </div>
+
+            <div class="col-md-6">
+              <div class="p-2 rounded h-100" style="background-color: #0d1117; border: 1px solid #21262d;">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <label for="inpSkewTerm" class="form-label text-muted small mb-0 fw-semibold">d — Term Slope (%/yr)</label>
+                  <input type="number" step="1" min="-60" max="60" id="inpSkewTerm" class="form-control form-control-sm font-mono text-end py-0" style="width: 78px;">
+                </div>
+                <input type="range" class="form-range" id="sliderSkewTerm" min="-60" max="60" step="1" value="0">
+                <div class="text-muted" style="font-size: 0.68rem;">Negative (&lt;0): near expirations carry higher IV than far ones.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer border-top border-secondary border-opacity-25 justify-content-between">
+          <small class="text-muted">
+            <i class="fa-solid fa-circle-info me-1"></i>Shorter expirations steepen skew by <span class="font-mono">√(T_ref/T)</span>; all open legs sync automatically.
+          </small>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-outline-secondary btn-sm" id="btnResetSkew">Reset Flat</button>
+            <button type="button" class="btn btn-primary btn-sm" data-bs-dismiss="modal">Done</button>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -569,7 +661,7 @@
               <strong>Options Risk Simulator v1.0</strong> — Created by <strong>Manuel Mata Rueda</strong> (2026).
             </p>
             <p class="text-muted mb-0">
-              A client-side options payoff and Black-Scholes <span class="font-mono">T+x</span> modeling tool with multi-expiration support for Calendars, Diagonals, and multi-leg strategy adjustments. All calculations and JSON session files remain locally on your device.
+              A client-side options payoff and Black-Scholes <span class="font-mono">T+x</span> modeling tool with multi-expiration support for Calendars, Diagonals, quadratic IV Skew modeling, and multi-leg strategy adjustments. All calculations and JSON session files remain locally on your device.
             </p>
           </div>
 
@@ -887,14 +979,13 @@
             this.expirationTime = toTimeInputString(params.expirationTime, '16:00');
           }
 
-          this.iv = (params.iv !== undefined && params.iv !== null && !isNaN(Number(params.iv))) ? Number(params.iv) : 0.20;
+          this.iv = (params.iv !== undefined && params.iv !== null && !isNaN(Number(params.iv))) ? Number(params.iv) : 0.30;
         }
 
         get expiration() {
           return buildSimTimestamp(this.expirationDate, this.expirationTime);
         }
 
-        // Exact Black-Scholes theoretical value rounded to 2 decimals (0.01 tick -> $1 steps at 100x)
         theoreticalPrice(S, targetDate, r = 0.025, q = 0) {
           const target = targetDate instanceof Date ? targetDate : new Date(targetDate);
           const expTimestamp = this.expiration;
@@ -1093,7 +1184,7 @@
       }
 
       // =========================================================================
-      // 3. GLOBAL APPLICATION STATE (window.context — CLEAN EMPTY START)
+      // 3. GLOBAL APPLICATION STATE & IV SKEW MODEL
       // =========================================================================
 
       function createDefaultContext() {
@@ -1116,6 +1207,10 @@
           marketCloseTime: marketCloseTime,
           riskFreeRate: riskFreeRate,
           defaultIv: defaultIv,
+          skewA: 0,         // Quadratic curvature (Smile)
+          skewB: 0,         // Linear asymmetry (Skew)
+          skewTermSlope: 0, // Term structure slope (%/yr relative to reference expiration)
+          skewRefExpDate: '', // User-selected or earliest active expiration date anchor
           defaultExpirationDate: defaultExpirationDate,
           defaultExpirationTime: defaultExpirationTime,
           xMin: 5,
@@ -1129,6 +1224,7 @@
       let isChartExpandedDown = false;
       let jsonModalInstance = null;
       let aboutModalInstance = null;
+      let skewModalInstance = null;
       let activePopoverLegRef = null;
       const ABOUT_STORAGE_KEY = 'options_risk_simulator_about_seen_v1';
 
@@ -1140,11 +1236,109 @@
         return CARD_PALETTE[window.context.positions.length % CARD_PALETTE.length];
       }
 
+      // Collect all unique active option expirations sorted chronologically
+      function getActiveExpirationList() {
+        const ctx = window.context;
+        const expMap = new Map();
+        for (const pos of ctx.positions) {
+          for (const leg of pos.legs) {
+            if (leg instanceof Option && !leg.isClosed() && leg.expirationDate) {
+              if (!expMap.has(leg.expirationDate)) {
+                const timeStr = leg.expirationTime || ctx.defaultExpirationTime || '16:00';
+                expMap.set(leg.expirationDate, {
+                  dateStr: leg.expirationDate,
+                  timeStr,
+                  timestamp: buildSimTimestamp(leg.expirationDate, timeStr)
+                });
+              }
+            }
+          }
+        }
+        return Array.from(expMap.values()).sort(
+          (a, b) => a.timestamp.getTime() - b.timestamp.getTime()
+        );
+      }
+
+      // Reference expiration uses the user's selected expiration if still active, otherwise defaults to the earliest open expiration
+      function getReferenceExpirationInfo() {
+        const ctx = window.context;
+        const activeExps = getActiveExpirationList();
+        if (activeExps.length > 0) {
+          if (ctx.skewRefExpDate) {
+            const match = activeExps.find(item => item.dateStr === ctx.skewRefExpDate);
+            if (match) return match;
+          }
+          ctx.skewRefExpDate = activeExps[0].dateStr;
+          return activeExps[0];
+        }
+        const fallbackDate = ctx.defaultExpirationDate;
+        const fallbackTime = ctx.defaultExpirationTime || '16:00';
+        ctx.skewRefExpDate = fallbackDate;
+        return {
+          dateStr: fallbackDate,
+          timeStr: fallbackTime,
+          timestamp: buildSimTimestamp(fallbackDate, fallbackTime)
+        };
+      }
+
+      // 2D Volatility Surface: IV(K, T) = (a * timeScale) * x^2 + (b * timeScale) * x + c_T
+      function computeSurfaceIvForLeg(strike, expDate, expTime, spot = window.context.underlyingPrice) {
+        const ctx = window.context;
+        const S = Math.max(0.0001, Number(spot) || 25);
+        const K = Math.max(0.0001, Number(strike) || S);
+        const x = Math.log(K / S);
+
+        const simTs = buildSimTimestamp(ctx.simDate, ctx.simTime);
+        const refInfo = getReferenceExpirationInfo();
+        const legExpTs = buildSimTimestamp(
+          expDate || refInfo.dateStr,
+          expTime || refInfo.timeStr
+        );
+
+        const minYears = 1 / 365.25;
+        const T_ref = Math.max(minYears, (refInfo.timestamp.getTime() - simTs.getTime()) / MS_PER_YEAR);
+        const T_leg = Math.max(minYears, (legExpTs.getTime() - simTs.getTime()) / MS_PER_YEAR);
+
+        const a = Number(ctx.skewA) || 0;
+        const b = Number(ctx.skewB) || 0;
+        const cPct = (Number(ctx.defaultIv) || 0.30) * 100;
+        const termSlope = Number(ctx.skewTermSlope) || 0;
+
+        // Term-adjusted ATM volatility and square-root-of-time skew steepening
+        const c_T = cPct + termSlope * (T_leg - T_ref);
+        const timeScale = Math.max(0.4, Math.min(2.2, Math.sqrt(T_ref / T_leg)));
+
+        const rawPct = (a * timeScale) * x * x + (b * timeScale) * x + c_T;
+        const clampedPct = Math.max(5, Math.min(250, Math.round(rawPct)));
+        return clampedPct / 100;
+      }
+
+      function isSkewActive() {
+        return (Number(window.context.skewA) || 0) !== 0
+          || (Number(window.context.skewB) || 0) !== 0
+          || (Number(window.context.skewTermSlope) || 0) !== 0;
+      }
+
+      function applySkewToAllOpenLegs() {
+        for (const pos of window.context.positions) {
+          for (const leg of pos.legs) {
+            if (leg instanceof Option && !leg.isClosed()) {
+              const newIv = computeSurfaceIvForLeg(leg.strike, leg.expirationDate, leg.expirationTime);
+              leg.iv = newIv;
+              const legInput = document.querySelector(`tr[data-leg-id="${leg.id}"] input[data-leg-field="iv"]`);
+              if (legInput) {
+                legInput.value = String(Math.round(newIv * 100));
+              }
+            }
+          }
+        }
+      }
+
       // =========================================================================
-      // 4. DATE SLIDER, TIME SLIDER & COUPLED VOLATILITY CONTROL
+      // 4. TIME SLIDER & COUPLED VOLATILITY SLIDER SYNCHRONIZATION
       // =========================================================================
 
-      function getGlobalEarliestOpenExpiration() {
+      function getEarliestGlobalExpiration() {
         let earliest = null;
         for (const pos of window.context.positions) {
           if (!pos.visible) continue;
@@ -1153,95 +1347,368 @@
             earliest = posEarliest;
           }
         }
+        if (!earliest) {
+          for (const pos of window.context.positions) {
+            const posEarliest = pos.getEarliestOpenExpiration();
+            if (posEarliest && (!earliest || posEarliest < earliest)) {
+              earliest = posEarliest;
+            }
+          }
+        }
         return earliest;
       }
 
       function updateTimeSliderUI() {
         const ctx = window.context;
-        const baseDayTs = new Date(`${ctx.baseDate}T00:00:00`).getTime();
-        const simDayTs = new Date(`${ctx.simDate}T00:00:00`).getTime();
-        const capExp = getGlobalEarliestOpenExpiration();
+        const baseDayTs = new Date(`${ctx.baseDate}T12:00:00`).getTime();
+        const simDayTs = new Date(`${ctx.simDate}T12:00:00`).getTime();
+        const earliestExp = getEarliestGlobalExpiration();
 
-        const dateSliderEl = document.getElementById('sliderDate');
-        const badgeEl = document.getElementById('lblDteBadge');
-        const maxEl = document.getElementById('lblSliderMax');
+        const sliderDate = document.getElementById('sliderDate');
+        const lblDte = document.getElementById('lblDteBadge');
+        const lblStart = document.getElementById('lblSliderStart');
+        const lblMax = document.getElementById('lblSliderMax');
 
-        const capDateStr = capExp ? toDateInputString(capExp) : ctx.defaultExpirationDate;
-        const capDayTs = new Date(`${capDateStr}T00:00:00`).getTime();
+        let maxDays = 90;
+        if (earliestExp && !isNaN(baseDayTs)) {
+          const expDayTs = new Date(`${toDateInputString(earliestExp)}T12:00:00`).getTime();
+          maxDays = Math.max(0, Math.round((expDayTs - baseDayTs) / MS_PER_DAY));
+        }
 
-        if (isNaN(capDayTs) || isNaN(baseDayTs)) {
-          dateSliderEl.disabled = true;
-          dateSliderEl.value = 0;
-          badgeEl.textContent = 'No Exp.';
-          maxEl.textContent = 'N/A';
+        let currentDays = 0;
+        if (!isNaN(baseDayTs) && !isNaN(simDayTs)) {
+          currentDays = Math.max(0, Math.round((simDayTs - baseDayTs) / MS_PER_DAY));
+          if (currentDays > maxDays) {
+            currentDays = maxDays;
+            ctx.simDate = toDateInputString(new Date(baseDayTs + currentDays * MS_PER_DAY));
+            document.getElementById('inpSimDate').value = ctx.simDate;
+          }
+        }
+
+        sliderDate.min = '0';
+        sliderDate.max = String(maxDays);
+        sliderDate.value = String(currentDays);
+        lblStart.textContent = ctx.baseDate;
+
+        const simTs = buildSimTimestamp(ctx.simDate, ctx.simTime);
+        if (earliestExp) {
+          const remDays = Math.max(0, (earliestExp.getTime() - simTs.getTime()) / MS_PER_DAY);
+          lblDte.textContent = `${remDays.toFixed(1)} DTE`;
+          lblMax.textContent = `Exp ${toDateInputString(earliestExp)}`;
         } else {
-          dateSliderEl.disabled = false;
-          const totalDays = Math.max(0, Math.round((capDayTs - baseDayTs) / MS_PER_DAY));
-          dateSliderEl.max = String(totalDays);
-
-          const elapsedDays = Math.max(0, Math.min(totalDays, Math.round((simDayTs - baseDayTs) / MS_PER_DAY)));
-          dateSliderEl.value = String(elapsedDays);
-
-          const remainingDays = Math.max(0, Math.round((capDayTs - simDayTs) / MS_PER_DAY));
-          badgeEl.textContent = `T+${elapsedDays}d (${remainingDays} DTE)`;
-          maxEl.textContent = capDateStr;
+          lblDte.textContent = `T+${currentDays}d`;
+          lblMax.textContent = `+${maxDays}d`;
         }
 
         const openMins = timeStringToMinutes(ctx.marketOpenTime, 570);
         const closeMins = Math.max(openMins, timeStringToMinutes(ctx.marketCloseTime, 960));
-        let currentMins = timeStringToMinutes(ctx.simTime, openMins);
+        let simMins = timeStringToMinutes(ctx.simTime, openMins);
 
-        if (currentMins < openMins || currentMins > closeMins) {
-          currentMins = Math.max(openMins, Math.min(closeMins, currentMins));
-          ctx.simTime = minutesToTimeString(currentMins);
-          const inpSimTime = document.getElementById('inpSimTime');
-          if (inpSimTime) inpSimTime.value = ctx.simTime;
-        }
+        if (simMins < openMins) simMins = openMins;
+        if (simMins > closeMins) simMins = closeMins;
+        ctx.simTime = minutesToTimeString(simMins);
+        document.getElementById('inpSimTime').value = ctx.simTime;
 
-        const timeSliderEl = document.getElementById('sliderTime');
-        timeSliderEl.min = String(openMins);
-        timeSliderEl.max = String(closeMins);
-        timeSliderEl.step = '1';
-        timeSliderEl.value = String(currentMins);
+        const sliderTime = document.getElementById('sliderTime');
+        sliderTime.min = String(openMins);
+        sliderTime.max = String(closeMins);
+        sliderTime.value = String(simMins);
 
         document.getElementById('lblTimeBadge').textContent = ctx.simTime;
-        document.getElementById('lblTimeMin').textContent = ctx.marketOpenTime;
-        document.getElementById('lblTimeMax').textContent = ctx.marketCloseTime;
+        document.getElementById('lblTimeMin').textContent = minutesToTimeString(openMins);
+        document.getElementById('lblTimeMax').textContent = minutesToTimeString(closeMins);
       }
 
       function updateGlobalIvUI() {
-        const ivPct = Math.max(5, Math.min(250, Math.round((Number(window.context.defaultIv) || 0.30) * 100)));
-        window.context.defaultIv = ivPct / 100;
-        document.getElementById('inpGlobalIv').value = String(ivPct);
-        document.getElementById('sliderGlobalIv').value = String(ivPct);
-        document.getElementById('lblGlobalIvBadge').textContent = `${ivPct}%`;
+        const ivPct = Math.round((Number(window.context.defaultIv) || 0.30) * 100);
+        const clamped = Math.max(5, Math.min(250, ivPct));
+        document.getElementById('inpGlobalIv').value = clamped;
+        document.getElementById('sliderGlobalIv').value = String(clamped);
+        document.getElementById('lblGlobalIvBadge').textContent = `${clamped}%`;
       }
 
-      function applyGlobalVolatilityChange(rawPct) {
-        const clampedPct = Math.max(5, Math.min(250, Math.round(Number(rawPct) || 20)));
+      function applyGlobalVolatilityChange(newIvPercent) {
+        const parsed = parseFloat(newIvPercent);
+        if (isNaN(parsed)) return;
+        const clampedPct = Math.max(5, Math.min(250, Math.round(parsed)));
         const ivDecimal = clampedPct / 100;
+
         window.context.defaultIv = ivDecimal;
 
-        for (const pos of window.context.positions) {
-          for (const leg of pos.legs) {
-            if (leg instanceof Option && !leg.isClosed()) {
-              leg.iv = ivDecimal;
-              const legInput = document.querySelector(`tr[data-leg-id="${leg.id}"] input[data-leg-field="iv"]`);
-              if (legInput) {
-                legInput.value = String(clampedPct);
+        if (isSkewActive()) {
+          applySkewToAllOpenLegs();
+        } else {
+          for (const pos of window.context.positions) {
+            for (const leg of pos.legs) {
+              if (leg instanceof Option && !leg.isClosed()) {
+                leg.iv = ivDecimal;
+                const legInput = document.querySelector(`tr[data-leg-id="${leg.id}"] input[data-leg-field="iv"]`);
+                if (legInput) {
+                  legInput.value = String(clampedPct);
+                }
               }
             }
           }
         }
 
         if (activePopoverLegRef) {
-          document.getElementById('sliderPopoverLegIv').value = String(clampedPct);
-          document.getElementById('lblPopoverLegIv').textContent = `${clampedPct}%`;
+          const { posId, legId } = activePopoverLegRef;
+          const pos = window.context.positions.find(p => p.id === posId);
+          const leg = pos ? pos.legs.find(l => l.id === legId) : null;
+          if (leg && leg instanceof Option) {
+            const legPct = Math.round(leg.iv * 100);
+            document.getElementById('sliderPopoverLegIv').value = String(legPct);
+            document.getElementById('lblPopoverLegIv').textContent = `${legPct}%`;
+          }
         }
 
         updateGlobalIvUI();
+        syncSkewModalUI();
+        renderSkewChart();
         renderChart();
         refreshLiveReadouts();
+      }
+
+      // =========================================================================
+      // 4B. IV SKEW / TERM STRUCTURE MODAL & MULTI-EXPIRATION PLOTLY CURVES
+      // =========================================================================
+
+      const SURFACE_CURVE_COLORS = [
+        '#38bdf8', // Cyan (Reference / Primary)
+        '#f472b6', // Pink
+        '#a78bfa', // Violet
+        '#34d399', // Emerald
+        '#fbbf24', // Amber
+        '#fb7185'  // Rose
+      ];
+
+      function syncSkewModalUI() {
+        const ctx = window.context;
+        const a = Number(ctx.skewA) || 0;
+        const b = Number(ctx.skewB) || 0;
+        const term = Number(ctx.skewTermSlope) || 0;
+        const cPct = Math.round((Number(ctx.defaultIv) || 0.30) * 100);
+
+        const inpA = document.getElementById('inpSkewA');
+        if (!inpA) return;
+
+        inpA.value = String(a);
+        document.getElementById('sliderSkewA').value = String(a);
+        document.getElementById('inpSkewB').value = String(b);
+        document.getElementById('sliderSkewB').value = String(b);
+        document.getElementById('inpSkewC').value = String(cPct);
+        document.getElementById('sliderSkewC').value = String(cPct);
+        document.getElementById('inpSkewTerm').value = String(term);
+        document.getElementById('sliderSkewTerm').value = String(term);
+
+        const signB = b >= 0 ? `+ ${b}` : `- ${Math.abs(b)}`;
+        const signD = term >= 0 ? `+ ${term}ΔT` : `- ${Math.abs(term)}ΔT`;
+        document.getElementById('lblSkewFormula').textContent = `IV(x,T) = ${a}x² ${signB}x + ${cPct}% ${signD}`;
+
+        // Populate Reference Expiration selector dynamically from active option expirations
+        const refInfo = getReferenceExpirationInfo();
+        const activeExps = getActiveExpirationList();
+        const selRef = document.getElementById('selSkewRefExp');
+        if (selRef) {
+          const simTs = buildSimTimestamp(ctx.simDate, ctx.simTime);
+          const items = activeExps.length > 0 ? activeExps : [refInfo];
+          selRef.innerHTML = items.map(item => {
+            const dteDays = Math.max(0, Math.round((item.timestamp.getTime() - simTs.getTime()) / MS_PER_DAY));
+            const selectedAttr = item.dateStr === refInfo.dateStr ? 'selected' : '';
+            return `<option value="${escapeHtml(item.dateStr)}" ${selectedAttr}>${escapeHtml(item.dateStr)} (${dteDays}d)</option>`;
+          }).join('');
+        }
+      }
+
+      function renderSkewChart() {
+        const chartDiv = document.getElementById('skewChart');
+        if (!chartDiv || !document.getElementById('skewModal').classList.contains('show')) return;
+
+        const ctx = window.context;
+        const a = Number(ctx.skewA) || 0;
+        const b = Number(ctx.skewB) || 0;
+        const termSlope = Number(ctx.skewTermSlope) || 0;
+        const cPct = (Number(ctx.defaultIv) || 0.30) * 100;
+
+        const S = Math.max(0.0001, Number(ctx.underlyingPrice) || 25);
+        const simTs = buildSimTimestamp(ctx.simDate, ctx.simTime);
+        const refInfo = getReferenceExpirationInfo();
+        const minYears = 1 / 365.25;
+        const T_ref = Math.max(minYears, (refInfo.timestamp.getTime() - simTs.getTime()) / MS_PER_YEAR);
+
+        // Collect all open option legs and unique active expiration slices
+        const openLegs = [];
+        const expSliceMap = new Map();
+
+        for (const pos of ctx.positions) {
+          if (!pos.visible) continue;
+          for (const leg of pos.legs) {
+            if (leg instanceof Option && !leg.isClosed() && leg.strike > 0) {
+              const distPct = ((leg.strike - S) / S) * 100;
+              openLegs.push({
+                leg,
+                distPct: Number(distPct.toFixed(2)),
+                ivPct: Math.round(leg.iv * 100)
+              });
+              const expKey = leg.expirationDate || refInfo.dateStr;
+              if (!expSliceMap.has(expKey)) {
+                expSliceMap.set(expKey, {
+                  dateStr: expKey,
+                  timeStr: leg.expirationTime || refInfo.timeStr,
+                  timestamp: buildSimTimestamp(expKey, leg.expirationTime || refInfo.timeStr)
+                });
+              }
+            }
+          }
+        }
+
+        // Always ensure the reference expiration curve is plotted
+        if (!expSliceMap.has(refInfo.dateStr)) {
+          expSliceMap.set(refInfo.dateStr, refInfo);
+        }
+
+        const expSlices = Array.from(expSliceMap.values()).sort(
+          (u, v) => u.timestamp.getTime() - v.timestamp.getTime()
+        );
+
+        // Dynamically adapt horizontal axis bounds so all open strikes remain visible (minimum [-25%, +25%])
+        let minBoundPct = -25;
+        let maxBoundPct = 25;
+        if (openLegs.length > 0) {
+          const minLegDist = Math.min(...openLegs.map(item => item.distPct));
+          const maxLegDist = Math.max(...openLegs.map(item => item.distPct));
+          const marginPct = 6;
+          minBoundPct = Math.min(-25, Math.floor((minLegDist - marginPct) / 5) * 5);
+          maxBoundPct = Math.max(25, Math.ceil((maxLegDist + marginPct) / 5) * 5);
+        }
+        minBoundPct = Math.max(-95, minBoundPct);
+
+        const numSamples = 200;
+        const stepPct = (maxBoundPct - minBoundPct) / numSamples;
+        const xVals = [];
+        for (let i = 0; i <= numSamples; i++) {
+          xVals.push(Number((minBoundPct + i * stepPct).toFixed(2)));
+        }
+
+        const traces = [];
+        const allY = [cPct];
+
+        expSlices.forEach((slice, idx) => {
+          const T_leg = Math.max(minYears, (slice.timestamp.getTime() - simTs.getTime()) / MS_PER_YEAR);
+          const dteDays = Math.max(0, Math.round((slice.timestamp.getTime() - simTs.getTime()) / MS_PER_DAY));
+          const c_T = cPct + termSlope * (T_leg - T_ref);
+          const timeScale = Math.max(0.4, Math.min(2.2, Math.sqrt(T_ref / T_leg)));
+
+          const yVals = xVals.map(pct => {
+            const ratio = Math.max(0.01, 1 + pct / 100);
+            const x = Math.log(ratio);
+            const iv = Math.max(5, Math.min(250, (a * timeScale) * x * x + (b * timeScale) * x + c_T));
+            const rounded = Number(iv.toFixed(2));
+            allY.push(rounded);
+            return rounded;
+          });
+
+          const isRef = slice.dateStr === refInfo.dateStr;
+          const color = SURFACE_CURVE_COLORS[idx % SURFACE_CURVE_COLORS.length];
+          const traceName = isRef
+            ? `${slice.dateStr} (${dteDays}d, Ref)`
+            : `${slice.dateStr} (${dteDays}d)`;
+
+          traces.push({
+            x: xVals,
+            y: yVals,
+            type: 'scatter',
+            mode: 'lines',
+            name: traceName,
+            line: {
+              color,
+              width: isRef ? 3 : 2.2,
+              dash: isRef ? 'solid' : 'dash'
+            },
+            hovertemplate: `<b>${traceName}</b><br>Distance: %{x:+.1f}%<br>Surface IV: %{y:.1f}%<extra></extra>`
+          });
+        });
+
+        if (openLegs.length > 0) {
+          openLegs.forEach(item => allY.push(item.ivPct));
+          traces.push({
+            x: openLegs.map(item => item.distPct),
+            y: openLegs.map(item => item.ivPct),
+            text: openLegs.map(item => `${item.leg.type.toUpperCase()} ${item.leg.strike} [${item.leg.expirationDate}] (${item.ivPct}%)`),
+            type: 'scatter',
+            mode: 'markers',
+            name: 'Open Legs',
+            marker: { color: '#f0883e', size: 9, line: { color: '#ffffff', width: 1.5 } },
+            hovertemplate: '<b>%{text}</b><br>Spot Dist: %{x:+.1f}%<extra></extra>'
+          });
+        }
+
+        const minIv = Math.min(...allY);
+        const maxIv = Math.max(...allY);
+        const pad = Math.max(5, (maxIv - minIv) * 0.22);
+
+        const layout = {
+          paper_bgcolor: '#0d1117',
+          plot_bgcolor: '#0d1117',
+          margin: { l: 50, r: 20, t: 26, b: 38 },
+          font: { family: 'Inter, sans-serif', color: '#e6edf3', size: 11 },
+          showlegend: true,
+          legend: { orientation: 'h', y: 1.15, x: 0, font: { size: 10 } },
+          xaxis: {
+            title: { text: 'Strike Distance from Spot (%) — Low Strikes vs High Strikes', font: { size: 10, color: '#8b949e' } },
+            gridcolor: '#21262d',
+            zeroline: true,
+            zerolinecolor: '#8b949e',
+            zerolinewidth: 1.5,
+            ticksuffix: '%',
+            range: [minBoundPct, maxBoundPct]
+          },
+          yaxis: {
+            title: { text: 'Implied Vol (%)', font: { size: 10, color: '#8b949e' } },
+            gridcolor: '#21262d',
+            ticksuffix: '%',
+            range: [Math.max(0, minIv - pad), Math.min(260, maxIv + pad)]
+          }
+        };
+
+        Plotly.react(chartDiv, traces, layout, { responsive: true, displayModeBar: false });
+      }
+
+      function updateSkewCoefficients(newA, newB, newCPct = null, newTermSlope = null) {
+        if (newA !== null && !isNaN(Number(newA))) {
+          window.context.skewA = Math.max(-200, Math.min(600, Number(newA)));
+        }
+        if (newB !== null && !isNaN(Number(newB))) {
+          window.context.skewB = Math.max(-200, Math.min(200, Number(newB)));
+        }
+        if (newCPct !== null && !isNaN(Number(newCPct))) {
+          const clampedC = Math.max(5, Math.min(250, Math.round(Number(newCPct))));
+          window.context.defaultIv = clampedC / 100;
+        }
+        if (newTermSlope !== null && !isNaN(Number(newTermSlope))) {
+          window.context.skewTermSlope = Math.max(-60, Math.min(60, Math.round(Number(newTermSlope))));
+        }
+
+        applySkewToAllOpenLegs();
+        updateGlobalIvUI();
+        syncSkewModalUI();
+        renderSkewChart();
+        renderChart();
+        refreshLiveReadouts();
+      }
+
+      function openSkewModal() {
+        hideLegIvPopover();
+        if (!skewModalInstance) {
+          const modalEl = document.getElementById('skewModal');
+          skewModalInstance = new bootstrap.Modal(modalEl);
+          modalEl.addEventListener('shown.bs.modal', () => {
+            renderSkewChart();
+            Plotly.Plots.resize(document.getElementById('skewChart'));
+          });
+        }
+        syncSkewModalUI();
+        skewModalInstance.show();
       }
 
       // =========================================================================
@@ -1317,7 +1784,7 @@
         });
       }
 
-      function buildPriceGrid(minX, maxX, intervals = 100) {
+      function buildPriceGrid(minX, maxX, intervals = 500) {
         const low = Math.max(0.01, Number(minX));
         const high = Math.max(low + 0.01, Number(maxX));
         const step = (high - low) / intervals;
@@ -1333,7 +1800,6 @@
         const visMin = Math.max(0.01, Number(ctx.xMin));
         const visMax = Math.max(visMin + 0.5, Number(ctx.xMax));
 
-        // Sample 501 points strictly across [visMin, visMax] (100 intervals)
         const priceGrid = buildPriceGrid(visMin, visMax, 500);
         const simTs = buildSimTimestamp(ctx.simDate, ctx.simTime);
 
@@ -1354,7 +1820,6 @@
           });
         }
 
-        // Dynamic vertical auto-fit across all 101 visible points
         let minY = 0;
         let maxY = 0;
         let hasFiniteY = false;
@@ -1411,11 +1876,7 @@
             tickformat: ',.2~f',
             hoverformat: ',.2f',
             rangeslider: {
-              visible: false,
-              bgcolor: '#161b22',
-              bordercolor: '#30363d',
-              borderwidth: 1,
-              thickness: 0.08
+              visible: false
             }
           },
           yaxis: {
@@ -1544,6 +2005,9 @@
         const next = Math.max(0.01, Number((current + delta).toFixed(2)));
         window.context.underlyingPrice = next;
         document.getElementById('inpUnderlying').value = next;
+        if (isSkewActive()) {
+          applySkewToAllOpenLegs();
+        }
         recenterChartAroundUnderlying(next);
         renderChart();
         refreshLiveReadouts();
@@ -1848,6 +2312,9 @@
         const idx = ctx.positions.length + 1;
         const defaultStrike = Number(Math.round(ctx.underlyingPrice).toFixed(1));
         const simTs = buildSimTimestamp(ctx.simDate, ctx.simTime);
+        const legIv = isSkewActive()
+          ? computeSurfaceIvForLeg(defaultStrike, ctx.defaultExpirationDate, ctx.defaultExpirationTime)
+          : ctx.defaultIv;
 
         const opt = new Option({
           type: 'call',
@@ -1857,7 +2324,7 @@
           multiplier: 100,
           expirationDate: ctx.defaultExpirationDate,
           expirationTime: ctx.defaultExpirationTime,
-          iv: ctx.defaultIv,
+          iv: legIv,
           openDate: ctx.simDate
         });
         opt.openPrice = opt.theoreticalPrice(ctx.underlyingPrice, simTs, ctx.riskFreeRate, 0);
@@ -1878,16 +2345,20 @@
         if (!pos) return;
         const ctx = window.context;
         const simTs = buildSimTimestamp(ctx.simDate, ctx.simTime);
+        const defaultStrike = Number(Math.round(ctx.underlyingPrice).toFixed(1));
+        const legIv = isSkewActive()
+          ? computeSurfaceIvForLeg(defaultStrike, ctx.defaultExpirationDate, ctx.defaultExpirationTime)
+          : ctx.defaultIv;
 
         const opt = new Option({
           type: 'call',
           quantity: 1,
-          strike: Number(Math.round(ctx.underlyingPrice).toFixed(1)),
+          strike: defaultStrike,
           openPrice: 0,
           multiplier: 100,
           expirationDate: ctx.defaultExpirationDate,
           expirationTime: ctx.defaultExpirationTime,
-          iv: ctx.defaultIv,
+          iv: legIv,
           openDate: ctx.simDate
         });
         opt.openPrice = opt.theoreticalPrice(ctx.underlyingPrice, simTs, ctx.riskFreeRate, 0);
@@ -1927,16 +2398,19 @@
               closePrice: old.closePrice
             });
           } else {
+            const strikeVal = old.strike || Number(Math.round(ctx.underlyingPrice).toFixed(1));
+            const expD = old.expirationDate || ctx.defaultExpirationDate;
+            const expT = old.expirationTime || ctx.defaultExpirationTime;
             const opt = new Option({
               id: old.id,
               type: rawValue,
               quantity: old.quantity,
-              strike: old.strike || Number(Math.round(ctx.underlyingPrice).toFixed(1)),
+              strike: strikeVal,
               openPrice: old.openPrice,
               multiplier: 100,
-              expirationDate: old.expirationDate || ctx.defaultExpirationDate,
-              expirationTime: old.expirationTime || ctx.defaultExpirationTime,
-              iv: old.iv !== undefined ? old.iv : ctx.defaultIv,
+              expirationDate: expD,
+              expirationTime: expT,
+              iv: old.iv !== undefined ? old.iv : (isSkewActive() ? computeSurfaceIvForLeg(strikeVal, expD, expT) : ctx.defaultIv),
               openDate: old.openDate,
               closeDate: old.closeDate,
               closePrice: old.closePrice
@@ -1946,6 +2420,7 @@
             }
             pos.legs[idx] = opt;
           }
+          if (isSkewActive()) applySkewToAllOpenLegs();
           renderAll();
           return;
         }
@@ -1955,14 +2430,25 @@
           if (!isNaN(v)) old.quantity = v;
         } else if (field === 'strike') {
           const v = parseFloat(rawValue);
-          if (!isNaN(v) && v >= 0) old.strike = v;
+          if (!isNaN(v) && v >= 0) {
+            old.strike = v;
+            if (old instanceof Option && !old.isClosed() && isSkewActive()) {
+              old.iv = computeSurfaceIvForLeg(v, old.expirationDate, old.expirationTime);
+            }
+          }
         } else if (field === 'multiplier') {
           const v = parseFloat(rawValue);
           if (!isNaN(v) && v > 0) old.multiplier = v;
         } else if (field === 'expirationDate') {
-          if (rawValue) old.expirationDate = rawValue;
+          if (rawValue) {
+            old.expirationDate = rawValue;
+            if (isSkewActive()) applySkewToAllOpenLegs();
+          }
         } else if (field === 'expirationTime') {
-          if (rawValue) old.expirationTime = rawValue;
+          if (rawValue) {
+            old.expirationTime = rawValue;
+            if (isSkewActive()) applySkewToAllOpenLegs();
+          }
         } else if (field === 'iv') {
           const v = parseFloat(rawValue);
           if (!isNaN(v) && v > 0) {
@@ -1978,13 +2464,14 @@
           old.closeDate = rawValue;
         } else if (field === 'closePrice') {
           old.closePrice = rawValue === '' ? null : (isNaN(parseFloat(rawValue)) ? null : round2(parseFloat(rawValue)));
+          if (isSkewActive()) applySkewToAllOpenLegs();
         }
 
         renderAll();
       }
 
       // =========================================================================
-      // 9. IMPORT / EXPORT JSON MODAL
+      // 9. IMPORT / EXPORT JSON & ABOUT MODAL (SINGLE CLEAN INSTANCE)
       // =========================================================================
 
       function openJsonModal(mode) {
@@ -2028,51 +2515,42 @@
         jsonModalInstance.show();
       }
 
-      function openAboutModal() {
-        hideLegIvPopover();
-        if (!aboutModalInstance) {
-          const modalEl = document.getElementById('aboutModal');
-          aboutModalInstance = new bootstrap.Modal(modalEl);
-          modalEl.addEventListener('hidden.bs.modal', markAboutModalAccepted);
-        }
-        aboutModalInstance.show();
-      }
-	  
-	  function initAboutModal() {
-		const storageKey = 'options_sim_about_accepted_v1';
-		const modalEl = document.getElementById('aboutModal');
-		const closeBtn = modalEl.querySelector('.btn-close');
-		const acceptBtn = document.getElementById('btn-accept-about');
-		const accepted = localStorage.getItem(storageKey) === 'true';
-
-		if (!accepted) {
-			// Primera visita: ocultar X y bloquear cierre accidental
-			closeBtn.classList.add('d-none');
-			const modal = new bootstrap.Modal(modalEl, {
-			  backdrop: 'static',
-			  keyboard: false
-			});
-			modal.show();
-
-			acceptBtn.addEventListener('click', () => {
-			  localStorage.setItem(storageKey, 'true');
-			  closeBtn.classList.remove('d-none');
-			  // Restaurar cierre normal para futuras aperturas desde el botón About
-			  const instance = bootstrap.Modal.getInstance(modalEl);
-			  if (instance) {
-				instance._config.backdrop = true;
-				instance._config.keyboard = true;
-			  }
-			}, { once: true });
-		}
-	  }
-
       function markAboutModalAccepted() {
         try {
           window.localStorage.setItem(ABOUT_STORAGE_KEY, '1');
         } catch (err) {
           // Ignore storage restrictions in private/sandboxed browsing contexts
         }
+        const modalEl = document.getElementById('aboutModal');
+        const closeBtn = modalEl.querySelector('.btn-close');
+        if (closeBtn) closeBtn.classList.remove('d-none');
+        if (aboutModalInstance) {
+          aboutModalInstance._config.backdrop = true;
+          aboutModalInstance._config.keyboard = true;
+        }
+      }
+
+      function openAboutModal(isFirstVisit = false) {
+        hideLegIvPopover();
+        const modalEl = document.getElementById('aboutModal');
+        const closeBtn = modalEl.querySelector('.btn-close');
+
+        if (!aboutModalInstance) {
+          aboutModalInstance = new bootstrap.Modal(modalEl, {
+            backdrop: isFirstVisit ? 'static' : true,
+            keyboard: !isFirstVisit
+          });
+          modalEl.addEventListener('hidden.bs.modal', markAboutModalAccepted);
+        } else {
+          aboutModalInstance._config.backdrop = isFirstVisit ? 'static' : true;
+          aboutModalInstance._config.keyboard = !isFirstVisit;
+        }
+
+        if (closeBtn) {
+          closeBtn.classList.toggle('d-none', Boolean(isFirstVisit));
+        }
+
+        aboutModalInstance.show();
       }
 
       function checkFirstVisitAbout() {
@@ -2083,7 +2561,7 @@
           alreadySeen = false;
         }
         if (!alreadySeen) {
-          openAboutModal();
+          openAboutModal(true);
         }
       }
 
@@ -2134,7 +2612,11 @@
             marketOpenTime: marketOpenTime,
             marketCloseTime: marketCloseTime,
             riskFreeRate: parsed.riskFreeRate !== undefined ? Number(parsed.riskFreeRate) : 0.025,
-            defaultIv: parsed.defaultIv !== undefined ? Number(parsed.defaultIv) : 0.20,
+            defaultIv: parsed.defaultIv !== undefined ? Number(parsed.defaultIv) : 0.30,
+            skewA: parsed.skewA !== undefined ? Number(parsed.skewA) : 0,
+            skewB: parsed.skewB !== undefined ? Number(parsed.skewB) : 0,
+            skewTermSlope: parsed.skewTermSlope !== undefined ? Number(parsed.skewTermSlope) : 0,
+            skewRefExpDate: parsed.skewRefExpDate || '',
             defaultExpirationDate: parsed.defaultExpirationDate || getNearestThirdFriday90Days(simDate),
             defaultExpirationTime: parsed.defaultExpirationTime || '16:00',
             xMin: parsed.xMin !== undefined ? Number(parsed.xMin) : 5,
@@ -2152,7 +2634,7 @@
       }
 
       // =========================================================================
-      // 10. EVENT LISTENERS & DELEGATION (ZERO INLINE HANDLERS)
+      // 10. EVENT LISTENERS & DELEGATION
       // =========================================================================
 
       function bindEvents() {
@@ -2166,8 +2648,47 @@
 
         document.getElementById('btnOpenImport').addEventListener('click', () => openJsonModal('import'));
         document.getElementById('btnOpenExport').addEventListener('click', () => openJsonModal('export'));
-        document.getElementById('btnOpenAbout').addEventListener('click', openAboutModal);
+        document.getElementById('btnOpenAbout').addEventListener('click', () => openAboutModal(false));
         document.getElementById('btnAcceptAbout').addEventListener('click', markAboutModalAccepted);
+        document.getElementById('btnOpenSkewModal').addEventListener('click', openSkewModal);
+
+        // IV Skew & Term Structure Modal Controls
+        document.getElementById('selSkewRefExp').addEventListener('change', (e) => {
+          window.context.skewRefExpDate = e.target.value;
+          applySkewToAllOpenLegs();
+          syncSkewModalUI();
+          renderSkewChart();
+          renderChart();
+          refreshLiveReadouts();
+        });
+
+        document.getElementById('inpSkewA').addEventListener('input', (e) => updateSkewCoefficients(e.target.value, null, null, null));
+        document.getElementById('sliderSkewA').addEventListener('input', (e) => updateSkewCoefficients(e.target.value, null, null, null));
+        document.getElementById('inpSkewB').addEventListener('input', (e) => updateSkewCoefficients(null, e.target.value, null, null));
+        document.getElementById('sliderSkewB').addEventListener('input', (e) => updateSkewCoefficients(null, e.target.value, null, null));
+        document.getElementById('inpSkewC').addEventListener('input', (e) => updateSkewCoefficients(null, null, e.target.value, null));
+        document.getElementById('sliderSkewC').addEventListener('input', (e) => updateSkewCoefficients(null, null, e.target.value, null));
+        document.getElementById('inpSkewTerm').addEventListener('input', (e) => updateSkewCoefficients(null, null, null, e.target.value));
+        document.getElementById('sliderSkewTerm').addEventListener('input', (e) => updateSkewCoefficients(null, null, null, e.target.value));
+
+        document.getElementById('btnResetSkew').addEventListener('click', () => {
+          updateSkewCoefficients(0, 0, null, 0);
+        });
+
+        document.getElementById('skewPresetsGroup').addEventListener('click', (e) => {
+          const btn = e.target.closest('button[data-preset]');
+          if (!btn) return;
+          const preset = btn.dataset.preset;
+          if (preset === 'flat') {
+            updateSkewCoefficients(0, 0, null, 0);
+          } else if (preset === 'index') {
+            updateSkewCoefficients(120, -45, null, -10);
+          } else if (preset === 'calendar') {
+            updateSkewCoefficients(90, -30, null, -25);
+          } else if (preset === 'smile') {
+            updateSkewCoefficients(220, 0, null, 0);
+          }
+        });
 
         document.getElementById('btnCopyJson').addEventListener('click', copyJsonToClipboard);
         document.getElementById('btnDownloadJson').addEventListener('click', downloadJsonFile);
@@ -2202,6 +2723,9 @@
           const val = parseFloat(inpUnderlying.value);
           if (!isNaN(val) && val > 0) {
             window.context.underlyingPrice = val;
+            if (isSkewActive()) {
+              applySkewToAllOpenLegs();
+            }
             recenterChartAroundUnderlying(val);
             renderChart();
             refreshLiveReadouts();
@@ -2344,7 +2868,7 @@
           const leg = pos.legs.find(l => l.id === legId);
           if (!leg || !(leg instanceof Option)) return;
 
-          const clampedPct = Math.max(5, Math.min(250, Math.round(Number(e.target.value) || 20)));
+          const clampedPct = Math.max(5, Math.min(250, Math.round(Number(e.target.value) || 30)));
           leg.iv = clampedPct / 100;
           if (inputEl) inputEl.value = String(clampedPct);
           document.getElementById('lblPopoverLegIv').textContent = `${clampedPct}%`;
@@ -2491,7 +3015,6 @@
         renderAll();
         attachPlotlyEvents();
         checkFirstVisitAbout();
-		initAboutModal();
       });
     })();
   </script>
