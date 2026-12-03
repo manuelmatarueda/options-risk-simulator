@@ -1,0 +1,2499 @@
+<!DOCTYPE html>
+<!--
+  Options Risk Simulator v1.0
+  Copyright (c) 2026 Manuel Mata Rueda
+  Licensed under the MIT License (see About modal or LICENSE section inside this file).
+-->
+<html lang="en" data-bs-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Options Risk Simulator — Black-Scholes &amp; Strategy Lab</title>
+
+  <!-- Bootstrap 5.3.3 CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <!-- FontAwesome 6.5.2 CSS -->
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <!-- Plotly.js 2.32.0 -->
+  <script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
+
+  <style>
+    :root {
+      --bg-app: #0d1117;
+      --bg-panel: #161b22;
+      --bg-card: #1c2128;
+      --bg-input: #0d1117;
+      --border-subtle: #30363d;
+      --text-primary: #e6edf3;
+      --text-muted: #8b949e;
+      --accent-blue: #2f81f7;
+      --accent-green: #3fb950;
+      --accent-red: #f85149;
+      --accent-orange: #f0883e;
+    }
+
+    body {
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 0.875rem;
+      overflow-x: hidden;
+    }
+
+    .font-mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .navbar-custom {
+      background-color: var(--bg-panel);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 0.6rem 1rem;
+    }
+
+    .sidebar-panel {
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: 0.65rem;
+      padding: 1rem;
+      position: sticky;
+      top: 1rem;
+    }
+
+    .chart-panel {
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: 0.65rem;
+      padding: 0.75rem;
+      min-height: 465px;
+      display: flex;
+      flex-direction: column;
+      transition: min-height 0.2s ease;
+    }
+
+    .chart-canvas-wrap {
+      width: 100%;
+      height: 430px;
+      /* transition: height 0.2s ease; */
+    }
+
+    /* Downward Expansion Mode (hides Positions section, keeps left sidebar visible) */
+    .workspace-row.chart-expanded-down #positionsSection {
+      display: none !important;
+    }
+
+    .workspace-row.chart-expanded-down #chartPanel {
+      min-height: calc(100vh - 92px);
+      margin-bottom: 0 !important;
+    }
+
+    .workspace-row.chart-expanded-down #payoffChart {
+      flex: 1 1 auto;
+      height: calc(100vh - 142px) !important;
+      min-height: 560px;
+    }
+
+    /* Multi-step Underlying Price group */
+    .underlying-step-group .btn {
+      padding-left: 0.34rem;
+      padding-right: 0.34rem;
+      font-size: 0.72rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 600;
+    }
+
+    .underlying-step-group .form-control {
+      min-width: 68px;
+      padding-left: 0.25rem;
+      padding-right: 0.25rem;
+      font-size: 0.82rem;
+    }
+
+    .position-card {
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-top-width: 4px;
+      border-radius: 0.65rem;
+      transition: opacity 0.15s ease;
+    }
+
+    .position-card.hidden-chart {
+      opacity: 0.6;
+    }
+
+    .position-header {
+      background-color: var(--bg-card);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 0.65rem 1rem;
+      border-top-left-radius: 0.45rem;
+      border-top-right-radius: 0.45rem;
+    }
+
+    .pnl-pill {
+      background-color: rgba(13, 17, 23, 0.75);
+      border: 1px solid #30363d;
+      border-radius: 0.4rem;
+      padding: 0.2rem 0.5rem;
+      font-size: 0.76rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .form-control, .form-select {
+      background-color: var(--bg-input);
+      border-color: var(--border-subtle);
+      color: var(--text-primary);
+      font-size: 0.82rem;
+    }
+
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      opacity: 1;
+      height: 22px;
+      cursor: pointer;
+    }
+
+    .form-control:focus, .form-select:focus {
+      background-color: var(--bg-input);
+      border-color: var(--accent-blue);
+      color: var(--text-primary);
+      box-shadow: 0 0 0 0.15rem rgba(47, 129, 247, 0.25);
+    }
+
+    .form-control:disabled {
+      background-color: #13171d;
+      color: #484f58;
+      border-color: #21262d;
+    }
+
+    .table-legs {
+      margin-bottom: 0;
+      vertical-align: middle;
+    }
+
+    .table-legs th {
+      background-color: #13171e;
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 0.45rem 0.35rem;
+      white-space: nowrap;
+    }
+
+    .table-legs td {
+      padding: 0.35rem 0.3rem;
+      border-bottom: 1px solid #21262d;
+      background-color: transparent;
+    }
+
+    .row-long {
+      background-color: rgba(63, 185, 80, 0.05) !important;
+    }
+
+    .row-short {
+      background-color: rgba(248, 81, 73, 0.05) !important;
+    }
+
+    .row-closed {
+      opacity: 0.65;
+      background-color: rgba(139, 148, 158, 0.06) !important;
+    }
+
+    .qty-positive {
+      color: var(--accent-green) !important;
+      font-weight: 700;
+    }
+
+    .qty-negative {
+      color: var(--accent-red) !important;
+      font-weight: 700;
+    }
+
+    .bs-badge {
+      background-color: rgba(47, 129, 247, 0.12);
+      border: 1px solid rgba(47, 129, 247, 0.35);
+      color: #79c0ff;
+      border-radius: 0.35rem;
+      padding: 0.18rem 0.4rem;
+      font-size: 0.76rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .bs-badge:hover {
+      background-color: rgba(47, 129, 247, 0.25);
+      border-color: #79c0ff;
+      color: #ffffff;
+    }
+
+    .leg-pnl-badge {
+      display: inline-block;
+      min-width: 78px;
+      padding: 0.18rem 0.4rem;
+      border-radius: 0.35rem;
+      font-size: 0.76rem;
+      font-weight: 600;
+      text-align: right;
+    }
+
+    .leg-pnl-pos {
+      background-color: rgba(63, 185, 80, 0.14);
+      border: 1px solid rgba(63, 185, 80, 0.35);
+      color: #56d364;
+    }
+
+    .leg-pnl-neg {
+      background-color: rgba(248, 81, 73, 0.14);
+      border: 1px solid rgba(248, 81, 73, 0.35);
+      color: #ff7b72;
+    }
+
+    .leg-pnl-zero {
+      background-color: rgba(139, 148, 158, 0.1);
+      border: 1px solid rgba(139, 148, 158, 0.25);
+      color: #8b949e;
+    }
+
+    .form-range::-webkit-slider-thumb {
+      background: var(--accent-blue);
+    }
+
+    .color-dot-input {
+      width: 24px;
+      height: 24px;
+      padding: 0;
+      border: none;
+      border-radius: 50%;
+      overflow: hidden;
+      cursor: pointer;
+      background: transparent;
+    }
+
+    .color-dot-input::-webkit-color-swatch-wrapper {
+      padding: 0;
+    }
+
+    .color-dot-input::-webkit-color-swatch {
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      border-radius: 50%;
+    }
+
+    /* Floating Per-Leg IV Slider Popover */
+    .leg-iv-popover {
+      position: fixed;
+      z-index: 1080;
+      width: 225px;
+      background-color: #161b22;
+      border: 1px solid #38bdf8;
+      border-radius: 0.55rem;
+      padding: 0.6rem 0.75rem;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.7);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- TOP NAVBAR -->
+  <nav class="navbar navbar-custom sticky-top">
+    <div class="container-fluid">
+      <div class="d-flex align-items-center gap-2">
+        <i class="fa-solid fa-chart-line text-primary fs-5"></i>
+        <span class="fw-bold fs-6 tracking-tight">Options Risk Simulator</span>
+        <span class="badge bg-secondary bg-opacity-25 text-info border border-info border-opacity-25 ms-2 d-none d-sm-inline">Black-Scholes Engine</span>
+      </div>
+
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <button type="button" class="btn btn-primary btn-sm fw-medium" id="btnAddPosNav">
+          <i class="fa-solid fa-plus me-1"></i>Add Position
+        </button>
+        <button type="button" class="btn btn-outline-danger btn-sm" id="btnClearAll" title="Remove all positions">
+          <i class="fa-solid fa-trash-can me-1"></i>Clear
+        </button>
+        <div class="btn-group btn-group-sm">
+          <button type="button" class="btn btn-outline-light" id="btnOpenImport">
+            <i class="fa-solid fa-file-import me-1"></i>Import JSON
+          </button>
+          <button type="button" class="btn btn-outline-light" id="btnOpenExport">
+            <i class="fa-solid fa-file-export me-1"></i>Export JSON
+          </button>
+        </div>
+        <button type="button" class="btn btn-outline-info btn-sm" id="btnOpenAbout" title="About, Disclaimer & MIT License">
+          <i class="fa-solid fa-circle-info me-1"></i>About
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- MAIN CONTENT -->
+  <div class="container-fluid py-3">
+    <div class="row g-3 workspace-row" id="workspaceRow">
+
+      <!-- LEFT SIDEBAR: MARKET PARAMETERS -->
+      <div class="col-12 col-lg-3 col-xl-3" style="max-width: 340px;">
+        <div class="sidebar-panel">
+          <h6 class="text-uppercase text-muted fw-bold mb-3" style="font-size: 0.72rem; letter-spacing: 0.05em;">
+            <i class="fa-solid fa-sliders me-1"></i>Market Parameters
+          </h6>
+
+          <!-- Underlying Price with -50, -5, -.5 and +.5, +5, +50 Step Buttons -->
+          <div class="mb-2">
+            <label for="inpUnderlying" class="form-label text-muted small mb-1">Underlying Price</label>
+            <div class="input-group input-group-sm underlying-step-group" id="underlyingStepGroup">
+              <button class="btn btn-outline-secondary" type="button" data-step="-50" title="Subtract 50">-50</button>
+              <button class="btn btn-outline-secondary" type="button" data-step="-5" title="Subtract 5">-5</button>
+              <button class="btn btn-outline-secondary" type="button" data-step="-0.5" title="Subtract 0.5">-.5</button>
+              <input type="number" step="0.01" id="inpUnderlying" class="form-control text-center font-mono fw-bold">
+              <button class="btn btn-outline-secondary" type="button" data-step="0.5" title="Add 0.5">+.5</button>
+              <button class="btn btn-outline-secondary" type="button" data-step="5" title="Add 5">+5</button>
+              <button class="btn btn-outline-secondary" type="button" data-step="50" title="Add 50">+50</button>
+            </div>
+          </div>
+
+          <!-- Simulation Date & Time -->
+          <div class="row g-2 mb-2">
+            <div class="col-7">
+              <label for="inpSimDate" class="form-label text-muted small mb-1">Simulation Date</label>
+              <input type="date" id="inpSimDate" class="form-control form-control-sm font-mono">
+            </div>
+            <div class="col-5">
+              <label for="inpSimTime" class="form-label text-muted small mb-1">Sim. Time</label>
+              <input type="time" id="inpSimTime" class="form-control form-control-sm font-mono">
+            </div>
+          </div>
+
+          <!-- Date Slider (Calendar Days Only) -->
+          <div class="mb-2 p-2 rounded" style="background-color: #0d1117; border: 1px solid #21262d;">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <span class="small text-muted">Date Slider</span>
+              <span class="badge bg-primary font-mono" id="lblDteBadge">0 DTE</span>
+            </div>
+            <input type="range" class="form-range" id="sliderDate" min="0" max="100" step="1" value="0">
+            <div class="d-flex justify-content-between text-muted" style="font-size: 0.68rem;">
+              <span id="lblSliderStart">T+0</span>
+              <span id="lblSliderMax" title="Capped at earliest open option expiration">Cap Exp.</span>
+            </div>
+          </div>
+
+          <!-- Market Session Hours & Intraday Time Slider -->
+          <div class="mb-3 p-2 rounded" style="background-color: #0d1117; border: 1px solid #21262d;">
+            <div class="row g-1 mb-2">
+              <div class="col-6">
+                <label for="inpMarketOpen" class="form-label text-muted mb-0" style="font-size: 0.68rem;">Market Open Time</label>
+                <input type="time" id="inpMarketOpen" class="form-control form-control-sm font-mono py-0 px-1" style="font-size: 0.75rem;">
+              </div>
+              <div class="col-6">
+                <label for="inpMarketClose" class="form-label text-muted mb-0" style="font-size: 0.68rem;">Market Close Time</label>
+                <input type="time" id="inpMarketClose" class="form-control form-control-sm font-mono py-0 px-1" style="font-size: 0.75rem;">
+              </div>
+            </div>
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <span class="small text-muted">Time Slider</span>
+              <span class="badge bg-secondary font-mono" id="lblTimeBadge">09:30</span>
+            </div>
+            <input type="range" class="form-range" id="sliderTime" min="570" max="960" step="1" value="570">
+            <div class="d-flex justify-content-between text-muted font-mono" style="font-size: 0.68rem;">
+              <span id="lblTimeMin">09:30</span>
+              <span id="lblTimeMax">16:00</span>
+            </div>
+          </div>
+
+          <!-- BLACK SCHOLES SECTION (Coupled Volatility Numeric Input + Slider) -->
+          <div class="pt-2 mt-2 border-top border-secondary border-opacity-25">
+            <h6 class="text-uppercase text-muted fw-bold mb-2" style="font-size: 0.7rem; letter-spacing: 0.05em;">
+              <i class="fa-solid fa-calculator me-1"></i>Black Scholes
+            </h6>
+            <div class="row g-2 mb-2">
+              <div class="col-6">
+                <label for="inpRiskFree" class="form-label text-muted small mb-1">Risk-Free (%)</label>
+                <input type="number" step="0.25" id="inpRiskFree" class="form-control form-control-sm font-mono">
+              </div>
+              <div class="col-6">
+                <label for="inpGlobalIv" class="form-label text-muted small mb-1">Volatility (%)</label>
+                <input type="number" step="1" min="5" max="250" id="inpGlobalIv" class="form-control form-control-sm font-mono fw-bold">
+              </div>
+            </div>
+
+            <!-- Synchronized Volatility Slider (5% to 250%, step 1) -->
+            <div class="p-2 rounded" style="background-color: #0d1117; border: 1px solid #21262d;">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <label for="sliderGlobalIv" class="form-label text-muted mb-0" style="font-size: 0.72rem;">Volatility Slider</label>
+                <div class="d-flex align-items-center gap-1">
+                  <span class="badge bg-info text-dark font-mono" id="lblGlobalIvBadge">30%</span>
+                  <button type="button" class="btn btn-outline-secondary py-0 px-1" id="btnResetGlobalIv" style="font-size: 0.65rem;" title="Reset Volatility to 30%">30%</button>
+                </div>
+              </div>
+              <input type="range" class="form-range" id="sliderGlobalIv" min="5" max="250" step="1" value="20">
+              <div class="d-flex justify-content-between text-muted font-mono" style="font-size: 0.65rem;">
+                <span>5%</span>
+                <span>125%</span>
+                <span>250%</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- LEG DEFAULTS SECTION -->
+          <div class="pt-2 mt-3 border-top border-secondary border-opacity-25">
+            <h6 class="text-uppercase text-muted fw-bold mb-2" style="font-size: 0.7rem; letter-spacing: 0.05em;">
+              <i class="fa-regular fa-calendar-check me-1"></i>Leg Defaults
+            </h6>
+            <div class="mb-2">
+              <label for="inpDefExpDate" class="form-label text-muted small mb-1">Default Exp. Date</label>
+              <input type="date" id="inpDefExpDate" class="form-control form-control-sm font-mono">
+            </div>
+            <div>
+              <label for="inpDefExpTime" class="form-label text-muted small mb-1">Default Exp. Time</label>
+              <input type="time" id="inpDefExpTime" class="form-control form-control-sm font-mono">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT COLUMN: CHART & POSITION CARDS -->
+      <div class="col">
+
+        <!-- PLOTLY CHART WITH NATIVE X-AXIS ZOOM, RANGE SLIDER & DOWNWARD EXPAND -->
+        <div class="chart-panel mb-3" id="chartPanel">
+          <div class="d-flex flex-wrap justify-content-between align-items-center px-2 pb-1 gap-2">
+            <span class="text-muted small">
+              <i class="fa-solid fa-computer-mouse me-1"></i>Drag on chart to zoom X-axis; double-click chart to reset.
+            </span>
+            <div class="d-flex align-items-center gap-2">
+              <div class="btn-group btn-group-sm" role="group" aria-label="Chart X-Axis Quick Zoom" id="chartZoomControls">
+                <button type="button" class="btn btn-outline-secondary py-0 px-2" data-zoom="0.15">±15%</button>
+                <button type="button" class="btn btn-outline-secondary py-0 px-2" data-zoom="0.30">±30%</button>
+                <button type="button" class="btn btn-outline-secondary py-0 px-2" data-zoom="0.50">±50%</button>
+                <button type="button" class="btn btn-outline-info py-0 px-2" data-action="fit-strikes">Fit Strikes</button>
+              </div>
+              <button type="button" class="btn btn-outline-light btn-sm py-0 px-2" id="btnMaximizeChart" title="Expand chart downward and hide positions (Esc to restore)">
+                <i class="fa-solid fa-down-left-and-up-right-to-center me-1" id="iconExpandDown"></i><span id="lblExpandDown">Expand Down</span>
+              </button>
+            </div>
+          </div>
+          <div id="payoffChart" class="chart-canvas-wrap"></div>
+        </div>
+
+        <!-- POSITIONS SECTION (HIDDEN WHEN CHART IS EXPANDED DOWNWARD) -->
+        <div id="positionsSection">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <div>
+              <h6 class="mb-0 fw-bold">Positions &amp; Legs</h6>
+              <small class="text-muted">Each card accumulates legs and adjustments chronologically. Multiple cards overlay curves for comparison.</small>
+            </div>
+            <button type="button" class="btn btn-sm btn-primary" id="btnAddPosHeader">
+              <i class="fa-solid fa-circle-plus me-1"></i>Add Position Card
+            </button>
+          </div>
+
+          <!-- POSITION CARDS CONTAINER -->
+          <div id="positionsContainer" class="d-flex flex-column gap-3"></div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- FLOATING PER-LEG IV SLIDER POPOVER -->
+  <div id="legIvPopover" class="leg-iv-popover d-none" role="dialog" aria-label="Leg Implied Volatility Slider">
+    <div class="d-flex justify-content-between align-items-center mb-1">
+      <span class="text-muted fw-semibold" style="font-size: 0.72rem;">Leg IV (%)</span>
+      <div class="d-flex align-items-center gap-1">
+        <span class="badge bg-info text-dark font-mono" id="lblPopoverLegIv">20%</span>
+        <button type="button" class="btn-close btn-close-white" id="btnCloseLegIvPopover" style="font-size: 0.55rem;" aria-label="Close"></button>
+      </div>
+    </div>
+    <input type="range" class="form-range mb-1" id="sliderPopoverLegIv" min="5" max="250" step="1" value="20">
+    <div class="d-flex justify-content-between text-muted font-mono" style="font-size: 0.65rem;">
+      <span>5%</span>
+      <span>125%</span>
+      <span>250%</span>
+    </div>
+  </div>
+
+  <!-- IMPORT / EXPORT JSON MODAL -->
+  <div class="modal fade" id="jsonModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content" style="background-color: var(--bg-panel); border: 1px solid var(--border-subtle);">
+        <div class="modal-header border-bottom border-secondary border-opacity-25">
+          <h5 class="modal-title fs-6 fw-bold" id="jsonModalTitle">Export / Import Simulation Context (JSON)</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <p class="text-muted small mb-2" id="jsonModalDesc">
+            Copy this JSON and save it to a text file on your computer to restore this simulation later.
+          </p>
+          <textarea id="jsonTextarea" class="form-control font-mono" rows="12" style="font-size: 0.78rem;" placeholder="Paste previously saved JSON content here..."></textarea>
+          <div id="jsonAlert" class="alert alert-danger mt-2 py-2 small d-none"></div>
+        </div>
+        <div class="modal-footer border-top border-secondary border-opacity-25">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+          <button type="button" class="btn btn-outline-info btn-sm d-none" id="btnDownloadJson">
+            <i class="fa-solid fa-download me-1"></i>Download .json
+          </button>
+          <button type="button" class="btn btn-primary btn-sm d-none" id="btnCopyJson">
+            <i class="fa-regular fa-clipboard me-1"></i>Copy to Clipboard
+          </button>
+          <button type="button" class="btn btn-success btn-sm d-none" id="btnApplyImport">
+            <i class="fa-solid fa-check me-1"></i>Load Simulation
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ABOUT & DISCLAIMER MODAL (MIT LICENSE + FIRST-VISIT AUTO-LAUNCH) -->
+  <div class="modal fade" id="aboutModal" tabindex="-1" aria-labelledby="aboutModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content" style="background-color: var(--bg-panel); border: 1px solid var(--border-subtle);">
+        <div class="modal-header border-bottom border-secondary border-opacity-25">
+          <h5 class="modal-title fs-6 fw-bold d-flex align-items-center gap-2" id="aboutModalTitle">
+            <i class="fa-solid fa-circle-info text-info"></i>
+            <span>About Options Risk Simulator</span>
+            <span class="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25 font-mono">v1.0</span>
+          </h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body small">
+          <div class="mb-3">
+            <h6 class="text-uppercase text-muted fw-bold mb-1" style="font-size: 0.72rem; letter-spacing: 0.05em;">
+              <i class="fa-solid fa-user-pen me-1"></i>Author &amp; Purpose
+            </h6>
+            <p class="mb-1 text-light">
+              <strong>Options Risk Simulator v1.0</strong> — Created by <strong>Manuel Mata Rueda</strong> (2026).
+            </p>
+            <p class="text-muted mb-0">
+              A client-side options payoff and Black-Scholes <span class="font-mono">T+x</span> modeling tool with multi-expiration support for Calendars, Diagonals, and multi-leg strategy adjustments. All calculations and JSON session files remain locally on your device.
+            </p>
+          </div>
+
+          <div class="p-3 rounded mb-3" style="background-color: rgba(248, 81, 73, 0.08); border: 1px solid rgba(248, 81, 73, 0.35);">
+            <h6 class="text-uppercase text-danger fw-bold mb-1" style="font-size: 0.72rem; letter-spacing: 0.05em;">
+              <i class="fa-solid fa-triangle-exclamation me-1"></i>Financial &amp; Educational Disclaimer
+            </h6>
+            <p class="mb-0 text-light" style="line-height: 1.5;">
+              This software is provided strictly for <strong>educational and informational purposes</strong>. Theoretical option prices (Black-Scholes) and P&amp;L curves are mathematical approximations and do <strong>not</strong> account for broker commissions, slippage, bid-ask spreads, dividends, early exercise/assignment, or market liquidity. Nothing in this tool constitutes financial, investment, or trading advice. <strong>Use entirely at your own risk.</strong>
+            </p>
+          </div>
+
+          <div class="mb-3">
+            <h6 class="text-uppercase text-muted fw-bold mb-1" style="font-size: 0.72rem; letter-spacing: 0.05em;">
+              <i class="fa-solid fa-scale-balanced me-1"></i>MIT License
+            </h6>
+            <div class="p-2 rounded font-mono text-muted" style="background-color: #0d1117; border: 1px solid #21262d; font-size: 0.74rem; line-height: 1.45;">
+              <p class="mb-2 text-light">Copyright (c) 2026 Manuel Mata Rueda</p>
+              <p class="mb-2">
+                Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the &ldquo;Software&rdquo;), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+              </p>
+              <p class="mb-2">
+                The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+              </p>
+              <p class="mb-0">
+                THE SOFTWARE IS PROVIDED &ldquo;AS IS&rdquo;, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+              </p>
+            </div>
+          </div>
+
+          <div>
+            <h6 class="text-uppercase text-muted fw-bold mb-1" style="font-size: 0.72rem; letter-spacing: 0.05em;">
+              <i class="fa-solid fa-cubes me-1"></i>Third-Party Open Source Libraries
+            </h6>
+            <ul class="text-muted mb-0 ps-3" style="font-size: 0.78rem;">
+              <li><strong>Bootstrap 5.3</strong> — Licensed under the MIT License.</li>
+              <li><strong>Plotly.js 2.32</strong> — Licensed under the MIT License.</li>
+              <li><strong>Font Awesome Free 6.5</strong> — Icons CC BY 4.0 / Fonts SIL OFL 1.1 / Code MIT.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="modal-footer border-top border-secondary border-opacity-25">
+          <button type="button" class="btn btn-primary btn-sm fw-medium" id="btnAcceptAbout" data-bs-dismiss="modal">
+            <i class="fa-solid fa-check me-1"></i>I Understand &amp; Continue
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bootstrap 5.3.3 Bundle JS -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. CONSTANTS & MATH / DATE UTILITIES
+      // =========================================================================
+
+      const MS_PER_DAY = 1000 * 60 * 60 * 24;
+      const MS_PER_YEAR = MS_PER_DAY * 365.25;
+      const CARD_PALETTE = [
+        '#f0883e', // Orange
+        '#2f81f7', // Blue
+        '#3fb950', // Green
+        '#f85149', // Red
+        '#a371f7', // Purple
+        '#39c5cf', // Cyan
+        '#d29922'  // Gold
+      ];
+
+      function generateId(prefix) {
+        return `${prefix}_${Math.random().toString(36).substring(2, 9)}`;
+      }
+
+      function round2(val) {
+        const num = Number(val);
+        if (!isFinite(num)) return 0;
+        const rounded = Math.round((num + Number.EPSILON) * 100) / 100;
+        return Math.abs(rounded) < 0.005 ? 0 : rounded;
+      }
+
+      function normalCDF(x) {
+        const t = 1 / (1 + 0.2316419 * Math.abs(x));
+        const d = 0.3989422804014327 * Math.exp((-x * x) / 2);
+        const prob = d * t * (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
+        return x >= 0 ? 1 - prob : prob;
+      }
+
+      function buildSimTimestamp(simDate, simTime) {
+        const datePart = simDate || '2026-12-02';
+        const timePart = simTime || '09:30';
+        const parsed = new Date(`${datePart}T${timePart}`);
+        return isNaN(parsed.getTime()) ? new Date('2026-12-02T09:30') : parsed;
+      }
+
+      function getThirdFridayOfMonth(year, monthIndex) {
+        const firstDay = new Date(year, monthIndex, 1, 12, 0, 0);
+        const dayOfWeek = firstDay.getDay();
+        const offsetToFirstFriday = (5 - dayOfWeek + 7) % 7;
+        const thirdFridayDay = 1 + offsetToFirstFriday + 14;
+        return new Date(year, monthIndex, thirdFridayDay, 12, 0, 0);
+      }
+
+      function getNearestThirdFriday90Days(baseDateStr) {
+        const base = baseDateStr ? new Date(`${baseDateStr}T12:00:00`) : new Date();
+        if (isNaN(base.getTime())) return '2027-02-19';
+        const target = new Date(base.getTime() + 90 * MS_PER_DAY);
+        const candidates = [
+          getThirdFridayOfMonth(target.getFullYear(), target.getMonth() - 1),
+          getThirdFridayOfMonth(target.getFullYear(), target.getMonth()),
+          getThirdFridayOfMonth(target.getFullYear(), target.getMonth() + 1)
+        ];
+        let closest = candidates[0];
+        let minDiff = Math.abs(candidates[0].getTime() - target.getTime());
+        for (let i = 1; i < candidates.length; i++) {
+          const diff = Math.abs(candidates[i].getTime() - target.getTime());
+          if (diff < minDiff) {
+            minDiff = diff;
+            closest = candidates[i];
+          }
+        }
+        return toDateInputString(closest);
+      }
+
+      function timeStringToMinutes(timeStr, fallbackMinutes = 570) {
+        if (!timeStr || typeof timeStr !== 'string') return fallbackMinutes;
+        const parts = timeStr.split(':');
+        if (parts.length < 2) return fallbackMinutes;
+        const h = parseInt(parts[0], 10);
+        const m = parseInt(parts[1], 10);
+        if (isNaN(h) || isNaN(m)) return fallbackMinutes;
+        return Math.max(0, Math.min(1439, h * 60 + m));
+      }
+
+      function minutesToTimeString(totalMinutes) {
+        const clamped = Math.max(0, Math.min(1439, Math.round(totalMinutes)));
+        const h = Math.floor(clamped / 60);
+        const m = clamped % 60;
+        return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+      }
+
+      function toDateInputString(dateInput) {
+        if (!dateInput) return '';
+        if (typeof dateInput === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateInput.trim())) {
+          return dateInput.trim();
+        }
+        const d = new Date(dateInput);
+        if (isNaN(d.getTime())) return '';
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      }
+
+      function toTimeInputString(dateInput, fallback = '16:00') {
+        if (!dateInput) return fallback;
+        if (typeof dateInput === 'string' && /^\d{2}:\d{2}/.test(dateInput.trim())) {
+          return dateInput.trim().slice(0, 5);
+        }
+        const d = new Date(dateInput);
+        if (isNaN(d.getTime())) return fallback;
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      }
+
+      function formatCurrency(val) {
+        const num = round2(val);
+        const sign = num > 0 ? '+' : (num < 0 ? '-' : '');
+        return `${sign}$${Math.abs(num).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      }
+
+      function getPnlTextClass(val) {
+        const num = round2(val);
+        if (num > 0) return 'text-success';
+        if (num < 0) return 'text-danger';
+        return 'text-muted';
+      }
+
+      function getLegPnlBadgeClass(val) {
+        const num = round2(val);
+        if (num > 0) return 'leg-pnl-pos';
+        if (num < 0) return 'leg-pnl-neg';
+        return 'leg-pnl-zero';
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      // =========================================================================
+      // 2. DOMAIN MODEL (Leg, Stock, Future, Option, Position)
+      // =========================================================================
+
+      class Leg {
+        constructor({ id = generateId('leg'), quantity = 1, price, openPrice, entryPrice = 0, multiplier = 100, openDate = '', closeDate = '', closePrice = null }) {
+          this.id = id;
+          this.quantity = Number(quantity);
+          if (openPrice !== undefined) {
+            this.openPrice = Number(openPrice);
+          } else if (price !== undefined) {
+            this.openPrice = Number(price);
+          } else {
+            this.openPrice = Number(entryPrice);
+          }
+          this.multiplier = Number(multiplier);
+          this.openDate = openDate || '';
+          this.closeDate = closeDate || '';
+          this.closePrice = (closePrice === null || closePrice === '' || isNaN(Number(closePrice))) ? null : Number(closePrice);
+        }
+
+        get entryPrice() {
+          return this.openPrice;
+        }
+
+        set entryPrice(val) {
+          this.openPrice = Number(val) || 0;
+        }
+
+        get price() {
+          return this.openPrice;
+        }
+
+        set price(val) {
+          this.openPrice = Number(val) || 0;
+        }
+
+        isClosed() {
+          return this.closePrice !== null && !isNaN(Number(this.closePrice));
+        }
+
+        realizedPnL() {
+          if (!this.isClosed()) return 0;
+          return round2((this.closePrice - this.openPrice) * this.quantity * this.multiplier);
+        }
+
+        unrealizedPnL(underlyingPrice) {
+          if (this.isClosed()) return 0;
+          return round2((underlyingPrice - this.openPrice) * this.quantity * this.multiplier);
+        }
+
+        totalPnL(underlyingPrice) {
+          return round2(this.realizedPnL() + this.unrealizedPnL(underlyingPrice));
+        }
+
+        payoffAtDate(underlyingPrice) {
+          if (this.isClosed()) return this.realizedPnL();
+          return this.unrealizedPnL(underlyingPrice);
+        }
+
+        payoffAtExpiration(underlyingPrice) {
+          if (this.isClosed()) return this.realizedPnL();
+          return round2((underlyingPrice - this.openPrice) * this.quantity * this.multiplier);
+        }
+
+        toJSON() {
+          return {
+            kind: 'leg',
+            id: this.id,
+            quantity: this.quantity,
+            price: this.openPrice,
+            openPrice: this.openPrice,
+            multiplier: this.multiplier,
+            openDate: this.openDate,
+            closeDate: this.closeDate,
+            closePrice: this.closePrice
+          };
+        }
+      }
+
+      class Stock extends Leg {
+        constructor(params) {
+          super({ ...params, multiplier: params && params.multiplier !== undefined ? Number(params.multiplier) : 1 });
+        }
+
+        toJSON() {
+          return {
+            ...super.toJSON(),
+            kind: 'stock'
+          };
+        }
+      }
+
+      class Future extends Leg {
+        constructor(params) {
+          super({ ...params, multiplier: params && params.multiplier !== undefined ? Number(params.multiplier) : 100 });
+        }
+
+        toJSON() {
+          return {
+            ...super.toJSON(),
+            kind: 'future'
+          };
+        }
+      }
+
+      class Option extends Leg {
+        constructor(params) {
+          super({ ...params, multiplier: params && params.multiplier !== undefined ? Number(params.multiplier) : 100 });
+          this.type = (params.type || 'call').toLowerCase() === 'put' ? 'put' : 'call';
+          this.strike = Number(params.strike) || 0;
+
+          if (params.expirationDate) {
+            this.expirationDate = toDateInputString(params.expirationDate);
+            this.expirationTime = toTimeInputString(params.expirationTime, '16:00');
+          } else if (params.expiration) {
+            this.expirationDate = toDateInputString(params.expiration);
+            this.expirationTime = toTimeInputString(params.expirationTime || params.expiration, '16:00');
+          } else {
+            this.expirationDate = getNearestThirdFriday90Days(toDateInputString(new Date()));
+            this.expirationTime = toTimeInputString(params.expirationTime, '16:00');
+          }
+
+          this.iv = (params.iv !== undefined && params.iv !== null && !isNaN(Number(params.iv))) ? Number(params.iv) : 0.20;
+        }
+
+        get expiration() {
+          return buildSimTimestamp(this.expirationDate, this.expirationTime);
+        }
+
+        // Exact Black-Scholes theoretical value rounded to 2 decimals (0.01 tick -> $1 steps at 100x)
+        theoreticalPrice(S, targetDate, r = 0.025, q = 0) {
+          const target = targetDate instanceof Date ? targetDate : new Date(targetDate);
+          const expTimestamp = this.expiration;
+          const T = (expTimestamp.getTime() - target.getTime()) / MS_PER_YEAR;
+          const spot = Math.max(0.0001, Number(S));
+          const K = Math.max(0.0001, Number(this.strike));
+          const v = Math.max(0.0001, Number(this.iv));
+
+          let rawPrice = 0;
+          if (T <= 0.000001) {
+            rawPrice = this.type === 'call'
+              ? Math.max(0, spot - K)
+              : Math.max(0, K - spot);
+          } else {
+            const sqrtT = Math.sqrt(T);
+            const d1 = (Math.log(spot / K) + (r - q + (v * v) / 2) * T) / (v * sqrtT);
+            const d2 = d1 - v * sqrtT;
+
+            if (this.type === 'call') {
+              rawPrice = spot * Math.exp(-q * T) * normalCDF(d1) - K * Math.exp(-r * T) * normalCDF(d2);
+            } else {
+              rawPrice = K * Math.exp(-r * T) * normalCDF(-d2) - spot * Math.exp(-q * T) * normalCDF(-d1);
+            }
+          }
+
+          return round2(rawPrice);
+        }
+
+        unrealizedPnL(underlyingPrice, targetDate, riskFreeRate = 0.025, dividendYield = 0) {
+          if (this.isClosed()) return 0;
+          const currentVal = this.theoreticalPrice(underlyingPrice, targetDate, riskFreeRate, dividendYield);
+          return round2((currentVal - this.openPrice) * this.quantity * this.multiplier);
+        }
+
+        totalPnL(underlyingPrice, targetDate, riskFreeRate = 0.025, dividendYield = 0) {
+          return round2(this.realizedPnL() + this.unrealizedPnL(underlyingPrice, targetDate, riskFreeRate, dividendYield));
+        }
+
+        payoffAtDate(underlyingPrice, targetDate, riskFreeRate = 0.025, dividendYield = 0) {
+          if (this.isClosed()) return this.realizedPnL();
+          return this.unrealizedPnL(underlyingPrice, targetDate, riskFreeRate, dividendYield);
+        }
+
+        payoffAtExpiration(underlyingPrice, riskFreeRate = 0.025, dividendYield = 0, referenceExpirationDate = null) {
+          if (this.isClosed()) return this.realizedPnL();
+          const evalDate = referenceExpirationDate ? new Date(referenceExpirationDate) : this.expiration;
+          const valAtRef = this.theoreticalPrice(underlyingPrice, evalDate, riskFreeRate, dividendYield);
+          return round2((valAtRef - this.openPrice) * this.quantity * this.multiplier);
+        }
+
+        toJSON() {
+          return {
+            ...super.toJSON(),
+            kind: 'option',
+            type: this.type,
+            strike: this.strike,
+            expirationDate: this.expirationDate,
+            expirationTime: this.expirationTime,
+            expiration: this.expiration.toISOString(),
+            iv: this.iv
+          };
+        }
+      }
+
+      function hydrateLeg(raw) {
+        const mapped = {
+          ...raw,
+          openPrice: raw.openPrice !== undefined
+            ? raw.openPrice
+            : (raw.entryPrice !== undefined ? raw.entryPrice : (raw.price || 0))
+        };
+        if (raw.kind === 'stock') return new Stock(mapped);
+        if (raw.kind === 'future') return new Future(mapped);
+        return new Option(mapped);
+      }
+
+      class Position {
+        constructor({ id = generateId('pos'), name = 'New Strategy', color = '#f0883e', visible = true, legs = [] }) {
+          this.id = id;
+          this.name = name;
+          this.color = color;
+          this.visible = Boolean(visible);
+          this.legs = legs.map(l => (l instanceof Leg ? l : hydrateLeg(l)));
+        }
+
+        addLeg(leg) {
+          this.legs.push(leg);
+        }
+
+        removeLeg(legId) {
+          this.legs = this.legs.filter(l => l.id !== legId);
+        }
+
+        closeLeg(legId, closePrice, closeDate) {
+          const leg = this.legs.find(l => l.id === legId);
+          if (!leg) return;
+          leg.closePrice = round2(closePrice);
+          leg.closeDate = closeDate || '';
+        }
+
+        realizedPnL() {
+          return round2(this.legs.reduce((acc, leg) => acc + leg.realizedPnL(), 0));
+        }
+
+        unrealizedPnL(underlyingPrice, targetTs, riskFreeRate) {
+          return round2(this.legs.reduce((acc, leg) => {
+            if (leg.isClosed()) return acc;
+            return acc + leg.unrealizedPnL(underlyingPrice, targetTs, riskFreeRate, 0);
+          }, 0));
+        }
+
+        totalPnL(underlyingPrice, targetTs, riskFreeRate) {
+          return round2(this.realizedPnL() + this.unrealizedPnL(underlyingPrice, targetTs, riskFreeRate));
+        }
+
+        netOpenCost() {
+          return round2(this.legs.reduce((acc, leg) => {
+            if (leg.isClosed()) return acc;
+            return acc - (leg.openPrice * leg.quantity * leg.multiplier);
+          }, 0));
+        }
+
+        getEarliestOpenExpiration() {
+          let earliest = null;
+          for (const leg of this.legs) {
+            if (!leg.isClosed() && leg instanceof Option && !isNaN(leg.expiration.getTime())) {
+              if (!earliest || leg.expiration < earliest) {
+                earliest = new Date(leg.expiration);
+              }
+            }
+          }
+          return earliest;
+        }
+
+        payoffAtDate(underlyingPrice, targetTs, riskFreeRate) {
+          let sum = 0;
+          for (const leg of this.legs) {
+            sum += leg.payoffAtDate(underlyingPrice, targetTs, riskFreeRate, 0);
+          }
+          return round2(sum);
+        }
+
+        payoffAtExpiration(underlyingPrice, riskFreeRate, earliestExp = null) {
+          const refExp = earliestExp || this.getEarliestOpenExpiration();
+          let sum = 0;
+          for (const leg of this.legs) {
+            sum += leg.payoffAtExpiration(underlyingPrice, riskFreeRate, 0, refExp);
+          }
+          return round2(sum);
+        }
+
+        buildPlotlyTraces(priceGrid, simTimestamp, riskFreeRate) {
+          if (!this.visible || this.legs.length === 0) return [];
+
+          const earliestExp = this.getEarliestOpenExpiration();
+          const expY = [];
+          const simY = [];
+
+          for (let i = 0; i < priceGrid.length; i++) {
+            const S = priceGrid[i];
+            simY.push(this.payoffAtDate(S, simTimestamp, riskFreeRate));
+            expY.push(this.payoffAtExpiration(S, riskFreeRate, earliestExp));
+          }
+
+          return [
+            {
+              x: priceGrid,
+              y: expY,
+              type: 'scatter',
+              mode: 'lines',
+              name: `${this.name} (Exp)`,
+              line: { color: this.color, width: 3 },
+              hovertemplate: `<b>${escapeHtml(this.name)} (Exp)</b><br>Price: %{x:.2f}<br>P&L: %{y:$,.2f}<extra></extra>`
+            },
+            {
+              x: priceGrid,
+              y: simY,
+              type: 'scatter',
+              mode: 'lines',
+              name: `${this.name} (T+x)`,
+              line: { color: this.color, width: 1.75, dash: 'dash' },
+              hovertemplate: `<b>${escapeHtml(this.name)} (T+x)</b><br>Price: %{x:.2f}<br>P&L: %{y:$,.2f}<extra></extra>`
+            }
+          ];
+        }
+
+        toJSON() {
+          return {
+            id: this.id,
+            name: this.name,
+            color: this.color,
+            visible: this.visible,
+            legs: this.legs.map(l => l.toJSON())
+          };
+        }
+      }
+
+      // =========================================================================
+      // 3. GLOBAL APPLICATION STATE (window.context — CLEAN EMPTY START)
+      // =========================================================================
+
+      function createDefaultContext() {
+        const underlying = 25.00;
+        const simDate = toDateInputString(new Date()) || '2026-12-02';
+        const marketOpenTime = '09:30';
+        const marketCloseTime = '16:00';
+        const simTime = marketOpenTime;
+        const defaultExpirationDate = getNearestThirdFriday90Days(simDate);
+        const defaultExpirationTime = '16:00';
+        const riskFreeRate = 0.025;
+        const defaultIv = 0.30;
+
+        return {
+          underlyingPrice: underlying,
+          baseDate: simDate,
+          simDate: simDate,
+          simTime: simTime,
+          marketOpenTime: marketOpenTime,
+          marketCloseTime: marketCloseTime,
+          riskFreeRate: riskFreeRate,
+          defaultIv: defaultIv,
+          defaultExpirationDate: defaultExpirationDate,
+          defaultExpirationTime: defaultExpirationTime,
+          xMin: 5,
+          xMax: 50,
+          positions: []
+        };
+      }
+
+      window.context = createDefaultContext();
+      let isRelayoutUpdating = false;
+      let isChartExpandedDown = false;
+      let jsonModalInstance = null;
+      let aboutModalInstance = null;
+      let activePopoverLegRef = null;
+      const ABOUT_STORAGE_KEY = 'options_risk_simulator_about_seen_v1';
+
+      function getNextPaletteColor() {
+        const used = new Set(window.context.positions.map(p => p.color));
+        for (const c of CARD_PALETTE) {
+          if (!used.has(c)) return c;
+        }
+        return CARD_PALETTE[window.context.positions.length % CARD_PALETTE.length];
+      }
+
+      // =========================================================================
+      // 4. DATE SLIDER, TIME SLIDER & COUPLED VOLATILITY CONTROL
+      // =========================================================================
+
+      function getGlobalEarliestOpenExpiration() {
+        let earliest = null;
+        for (const pos of window.context.positions) {
+          if (!pos.visible) continue;
+          const posEarliest = pos.getEarliestOpenExpiration();
+          if (posEarliest && (!earliest || posEarliest < earliest)) {
+            earliest = posEarliest;
+          }
+        }
+        return earliest;
+      }
+
+      function updateTimeSliderUI() {
+        const ctx = window.context;
+        const baseDayTs = new Date(`${ctx.baseDate}T00:00:00`).getTime();
+        const simDayTs = new Date(`${ctx.simDate}T00:00:00`).getTime();
+        const capExp = getGlobalEarliestOpenExpiration();
+
+        const dateSliderEl = document.getElementById('sliderDate');
+        const badgeEl = document.getElementById('lblDteBadge');
+        const maxEl = document.getElementById('lblSliderMax');
+
+        const capDateStr = capExp ? toDateInputString(capExp) : ctx.defaultExpirationDate;
+        const capDayTs = new Date(`${capDateStr}T00:00:00`).getTime();
+
+        if (isNaN(capDayTs) || isNaN(baseDayTs)) {
+          dateSliderEl.disabled = true;
+          dateSliderEl.value = 0;
+          badgeEl.textContent = 'No Exp.';
+          maxEl.textContent = 'N/A';
+        } else {
+          dateSliderEl.disabled = false;
+          const totalDays = Math.max(0, Math.round((capDayTs - baseDayTs) / MS_PER_DAY));
+          dateSliderEl.max = String(totalDays);
+
+          const elapsedDays = Math.max(0, Math.min(totalDays, Math.round((simDayTs - baseDayTs) / MS_PER_DAY)));
+          dateSliderEl.value = String(elapsedDays);
+
+          const remainingDays = Math.max(0, Math.round((capDayTs - simDayTs) / MS_PER_DAY));
+          badgeEl.textContent = `T+${elapsedDays}d (${remainingDays} DTE)`;
+          maxEl.textContent = capDateStr;
+        }
+
+        const openMins = timeStringToMinutes(ctx.marketOpenTime, 570);
+        const closeMins = Math.max(openMins, timeStringToMinutes(ctx.marketCloseTime, 960));
+        let currentMins = timeStringToMinutes(ctx.simTime, openMins);
+
+        if (currentMins < openMins || currentMins > closeMins) {
+          currentMins = Math.max(openMins, Math.min(closeMins, currentMins));
+          ctx.simTime = minutesToTimeString(currentMins);
+          const inpSimTime = document.getElementById('inpSimTime');
+          if (inpSimTime) inpSimTime.value = ctx.simTime;
+        }
+
+        const timeSliderEl = document.getElementById('sliderTime');
+        timeSliderEl.min = String(openMins);
+        timeSliderEl.max = String(closeMins);
+        timeSliderEl.step = '1';
+        timeSliderEl.value = String(currentMins);
+
+        document.getElementById('lblTimeBadge').textContent = ctx.simTime;
+        document.getElementById('lblTimeMin').textContent = ctx.marketOpenTime;
+        document.getElementById('lblTimeMax').textContent = ctx.marketCloseTime;
+      }
+
+      function updateGlobalIvUI() {
+        const ivPct = Math.max(5, Math.min(250, Math.round((Number(window.context.defaultIv) || 0.30) * 100)));
+        window.context.defaultIv = ivPct / 100;
+        document.getElementById('inpGlobalIv').value = String(ivPct);
+        document.getElementById('sliderGlobalIv').value = String(ivPct);
+        document.getElementById('lblGlobalIvBadge').textContent = `${ivPct}%`;
+      }
+
+      function applyGlobalVolatilityChange(rawPct) {
+        const clampedPct = Math.max(5, Math.min(250, Math.round(Number(rawPct) || 20)));
+        const ivDecimal = clampedPct / 100;
+        window.context.defaultIv = ivDecimal;
+
+        for (const pos of window.context.positions) {
+          for (const leg of pos.legs) {
+            if (leg instanceof Option && !leg.isClosed()) {
+              leg.iv = ivDecimal;
+              const legInput = document.querySelector(`tr[data-leg-id="${leg.id}"] input[data-leg-field="iv"]`);
+              if (legInput) {
+                legInput.value = String(clampedPct);
+              }
+            }
+          }
+        }
+
+        if (activePopoverLegRef) {
+          document.getElementById('sliderPopoverLegIv').value = String(clampedPct);
+          document.getElementById('lblPopoverLegIv').textContent = `${clampedPct}%`;
+        }
+
+        updateGlobalIvUI();
+        renderChart();
+        refreshLiveReadouts();
+      }
+
+      // =========================================================================
+      // 5. FLOATING PER-LEG IV SLIDER POPOVER (CALENDARS / LEAPS TUNING)
+      // =========================================================================
+
+      function showLegIvPopover(inputEl, posId, legId) {
+        const pos = window.context.positions.find(p => p.id === posId);
+        if (!pos) return;
+        const leg = pos.legs.find(l => l.id === legId);
+        if (!leg || !(leg instanceof Option) || leg.isClosed()) return;
+
+        activePopoverLegRef = { posId, legId, inputEl };
+        const ivPct = Math.max(5, Math.min(250, Math.round(leg.iv * 100)));
+
+        const popover = document.getElementById('legIvPopover');
+        const slider = document.getElementById('sliderPopoverLegIv');
+        const badge = document.getElementById('lblPopoverLegIv');
+
+        slider.value = String(ivPct);
+        badge.textContent = `${ivPct}%`;
+        popover.classList.remove('d-none');
+
+        const rect = inputEl.getBoundingClientRect();
+        const popWidth = 225;
+        const popHeight = popover.offsetHeight || 74;
+
+        let left = rect.left + (rect.width / 2) - (popWidth / 2);
+        left = Math.max(10, Math.min(window.innerWidth - popWidth - 10, left));
+
+        let top = rect.bottom + 6;
+        if (top + popHeight > window.innerHeight - 10) {
+          top = Math.max(10, rect.top - popHeight - 6);
+        }
+
+        popover.style.left = `${Math.round(left)}px`;
+        popover.style.top = `${Math.round(top)}px`;
+      }
+
+      function hideLegIvPopover() {
+        activePopoverLegRef = null;
+        const popover = document.getElementById('legIvPopover');
+        if (popover) popover.classList.add('d-none');
+      }
+
+      // =========================================================================
+      // 6. PLOTLY CHART RENDERING, DOWNWARD EXPAND & 501-POINT SAMPLING
+      // =========================================================================
+
+      function toggleChartExpandDown(forceState = null) {
+        const nextState = forceState !== null ? Boolean(forceState) : !isChartExpandedDown;
+        if (nextState === isChartExpandedDown) return;
+
+        isChartExpandedDown = nextState;
+        const workspaceRow = document.getElementById('workspaceRow');
+        const chartDiv = document.getElementById('payoffChart');
+        const iconEl = document.getElementById('iconExpandDown');
+        const lblEl = document.getElementById('lblExpandDown');
+
+        if (isChartExpandedDown) {
+          hideLegIvPopover();
+          workspaceRow.classList.add('chart-expanded-down');
+          iconEl.className = 'fa-solid fa-up-right-and-down-left-from-center me-1';
+          lblEl.textContent = 'Show Positions';
+        } else {
+          workspaceRow.classList.remove('chart-expanded-down');
+          iconEl.className = 'fa-solid fa-down-left-and-up-right-to-center me-1';
+          lblEl.textContent = 'Expand Down';
+        }
+
+        requestAnimationFrame(() => {
+          Plotly.Plots.resize(chartDiv);
+        });
+      }
+
+      function buildPriceGrid(minX, maxX, intervals = 100) {
+        const low = Math.max(0.01, Number(minX));
+        const high = Math.max(low + 0.01, Number(maxX));
+        const step = (high - low) / intervals;
+        const grid = [];
+        for (let i = 0; i <= intervals; i++) {
+          grid.push(Number((low + i * step).toFixed(4)));
+        }
+        return grid;
+      }
+
+      function renderChart() {
+        const ctx = window.context;
+        const visMin = Math.max(0.01, Number(ctx.xMin));
+        const visMax = Math.max(visMin + 0.5, Number(ctx.xMax));
+
+        // Sample 501 points strictly across [visMin, visMax] (100 intervals)
+        const priceGrid = buildPriceGrid(visMin, visMax, 500);
+        const simTs = buildSimTimestamp(ctx.simDate, ctx.simTime);
+
+        let traces = [];
+        for (const pos of ctx.positions) {
+          traces = traces.concat(pos.buildPlotlyTraces(priceGrid, simTs, ctx.riskFreeRate));
+        }
+
+        if (traces.length === 0) {
+          traces.push({
+            x: priceGrid,
+            y: priceGrid.map(() => 0),
+            type: 'scatter',
+            mode: 'lines',
+            name: 'Breakeven ($0)',
+            line: { color: '#484f58', width: 1.5, dash: 'dot' },
+            hovertemplate: 'Price: %{x:.2f}<br>P&L: $0.00<extra></extra>'
+          });
+        }
+
+        // Dynamic vertical auto-fit across all 101 visible points
+        let minY = 0;
+        let maxY = 0;
+        let hasFiniteY = false;
+
+        for (const trace of traces) {
+          if (!Array.isArray(trace.y)) continue;
+          for (let i = 0; i < trace.y.length; i++) {
+            const val = Number(trace.y[i]);
+            if (isFinite(val)) {
+              if (!hasFiniteY) {
+                minY = Math.min(0, val);
+                maxY = Math.max(0, val);
+                hasFiniteY = true;
+              } else {
+                if (val < minY) minY = val;
+                if (val > maxY) maxY = val;
+              }
+            }
+          }
+        }
+
+        const ySpan = Math.max(10, maxY - minY);
+        const yPad = ySpan * 0.08;
+        const yRange = [minY - yPad, maxY + yPad];
+
+        const layout = {
+          paper_bgcolor: 'rgba(0,0,0,0)',
+          plot_bgcolor: '#0d1117',
+          margin: { l: 65, r: 20, t: 32, b: 42 },
+          font: { family: 'Inter, sans-serif', color: '#e6edf3', size: 11 },
+          hovermode: 'x unified',
+          hoverlabel: {
+            bgcolor: '#0f172a',
+            bordercolor: '#38bdf8',
+            font: {
+              family: 'Inter, system-ui, sans-serif',
+              size: 12,
+              color: '#f8fafc'
+            },
+            namelength: -1
+          },
+          legend: {
+            orientation: 'h',
+            y: 1.09,
+            x: 0,
+            font: { size: 11 }
+          },
+          xaxis: {
+            title: { text: 'Underlying Price (Points)', font: { size: 11, color: '#8b949e' } },
+            gridcolor: '#21262d',
+            zerolinecolor: '#30363d',
+            range: [visMin, visMax],
+            autorange: false,
+            tickformat: ',.2~f',
+            hoverformat: ',.2f',
+            rangeslider: {
+              visible: false,
+              bgcolor: '#161b22',
+              bordercolor: '#30363d',
+              borderwidth: 1,
+              thickness: 0.08
+            }
+          },
+          yaxis: {
+            title: { text: 'Profit / Loss ($)', font: { size: 11, color: '#8b949e' } },
+            gridcolor: '#21262d',
+            zeroline: true,
+            zerolinecolor: '#8b949e',
+            zerolinewidth: 1.5,
+            tickprefix: '$',
+            tickformat: ',.0f',
+            range: yRange,
+            autorange: false,
+            fixedrange: false
+          },
+          shapes: [
+            {
+              type: 'line',
+              x0: ctx.underlyingPrice,
+              x1: ctx.underlyingPrice,
+              y0: 0,
+              y1: 1,
+              xref: 'x',
+              yref: 'paper',
+              line: { color: '#e6edf3', width: 1.75, dash: 'dot' }
+            }
+          ],
+          annotations: [
+            {
+              x: ctx.underlyingPrice,
+              y: 1,
+              yref: 'paper',
+              text: `Spot ${Number(ctx.underlyingPrice).toFixed(2)}`,
+              showarrow: false,
+              yanchor: 'bottom',
+              font: { size: 11, color: '#e6edf3', family: 'JetBrains Mono, monospace' },
+              bgcolor: 'rgba(28, 33, 40, 0.85)',
+              bordercolor: '#30363d',
+              borderwidth: 1,
+              borderpad: 3
+            }
+          ]
+        };
+
+        const config = {
+          responsive: true,
+          displaylogo: false,
+          modeBarButtonsToRemove: ['lasso2d', 'select2d', 'autoScale2d']
+        };
+
+        const chartDiv = document.getElementById('payoffChart');
+        isRelayoutUpdating = true;
+        Plotly.react(chartDiv, traces, layout, config).then(() => {
+          isRelayoutUpdating = false;
+        });
+      }
+
+      function attachPlotlyEvents() {
+        const chartDiv = document.getElementById('payoffChart');
+        chartDiv.on('plotly_relayout', (eventData) => {
+          if (isRelayoutUpdating || !eventData) return;
+
+          if (eventData['xaxis.autorange']) {
+            autoFitChartXRange();
+            return;
+          }
+
+          let newMin = null;
+          let newMax = null;
+
+          if (eventData['xaxis.range[0]'] !== undefined && eventData['xaxis.range[1]'] !== undefined) {
+            newMin = Number(eventData['xaxis.range[0]']);
+            newMax = Number(eventData['xaxis.range[1]']);
+          } else if (Array.isArray(eventData['xaxis.range']) && eventData['xaxis.range'].length === 2) {
+            newMin = Number(eventData['xaxis.range'][0]);
+            newMax = Number(eventData['xaxis.range'][1]);
+          }
+
+          if (newMin !== null && newMax !== null && !isNaN(newMin) && !isNaN(newMax) && newMax > newMin) {
+            window.context.xMin = Math.max(0.01, Number(newMin.toFixed(2)));
+            window.context.xMax = Number(newMax.toFixed(2));
+            renderChart();
+          }
+        });
+      }
+
+      function setChartPercentZoom(pct) {
+        const S = Math.max(0.01, Number(window.context.underlyingPrice));
+        window.context.xMin = Math.max(0.01, Number((S * (1 - pct)).toFixed(2)));
+        window.context.xMax = Number((S * (1 + pct)).toFixed(2));
+        renderChart();
+      }
+
+      function autoFitChartXRange() {
+        const S = Math.max(0.01, Number(window.context.underlyingPrice));
+        const points = [S];
+
+        for (const pos of window.context.positions) {
+          if (!pos.visible) continue;
+          for (const leg of pos.legs) {
+            if (leg instanceof Option && leg.strike > 0) {
+              points.push(leg.strike);
+            } else if (leg.openPrice > 0) {
+              points.push(leg.openPrice);
+            }
+          }
+        }
+
+        const minPt = Math.min(...points);
+        const maxPt = Math.max(...points);
+        const spread = Math.max(S * 0.25, (maxPt - minPt) * 0.45);
+
+        window.context.xMin = Math.max(0.01, Number((minPt - spread).toFixed(2)));
+        window.context.xMax = Number((maxPt + spread).toFixed(2));
+        renderChart();
+      }
+
+      function recenterChartAroundUnderlying(newUnderlying) {
+        const S = Math.max(0.01, Number(newUnderlying));
+        const halfSpan = Math.max(1, (window.context.xMax - window.context.xMin) / 2);
+        window.context.xMin = Math.max(0.01, Number((S - halfSpan).toFixed(2)));
+        window.context.xMax = Number((S + halfSpan).toFixed(2));
+      }
+
+      function applyUnderlyingDelta(delta) {
+        const current = Number(window.context.underlyingPrice) || 0;
+        const next = Math.max(0.01, Number((current + delta).toFixed(2)));
+        window.context.underlyingPrice = next;
+        document.getElementById('inpUnderlying').value = next;
+        recenterChartAroundUnderlying(next);
+        renderChart();
+        refreshLiveReadouts();
+      }
+
+      // =========================================================================
+      // 7. LIVE READOUTS & POSITION CARDS RENDERING
+      // =========================================================================
+
+      function refreshLiveReadouts() {
+        const ctx = window.context;
+        const simTs = buildSimTimestamp(ctx.simDate, ctx.simTime);
+
+        for (const pos of ctx.positions) {
+          const realized = pos.realizedPnL();
+          const unrealized = pos.unrealizedPnL(ctx.underlyingPrice, simTs, ctx.riskFreeRate);
+          const total = pos.totalPnL(ctx.underlyingPrice, simTs, ctx.riskFreeRate);
+          const openNet = pos.netOpenCost();
+
+          const realizedEl = document.getElementById(`pos_realized_${pos.id}`);
+          if (realizedEl) {
+            realizedEl.textContent = formatCurrency(realized);
+            realizedEl.className = `fw-bold ${getPnlTextClass(realized)}`;
+          }
+
+          const unrealizedEl = document.getElementById(`pos_unrealized_${pos.id}`);
+          if (unrealizedEl) {
+            unrealizedEl.textContent = formatCurrency(unrealized);
+            unrealizedEl.className = `fw-bold ${getPnlTextClass(unrealized)}`;
+          }
+
+          const totalEl = document.getElementById(`pos_total_${pos.id}`);
+          if (totalEl) {
+            totalEl.textContent = formatCurrency(total);
+            totalEl.className = `fw-bold ${getPnlTextClass(total)}`;
+          }
+
+          const openNetEl = document.getElementById(`pos_opennet_${pos.id}`);
+          if (openNetEl) {
+            openNetEl.textContent = formatCurrency(openNet);
+            openNetEl.className = `fw-bold ${getPnlTextClass(openNet)}`;
+          }
+
+          for (const leg of pos.legs) {
+            if (leg instanceof Option) {
+              const bsEl = document.getElementById(`bs_val_${leg.id}`);
+              if (bsEl) {
+                const bs = leg.theoreticalPrice(ctx.underlyingPrice, simTs, ctx.riskFreeRate, 0);
+                bsEl.textContent = bs.toFixed(2);
+              }
+            }
+
+            const legPnlEl = document.getElementById(`leg_pnl_${leg.id}`);
+            if (legPnlEl) {
+              const legPnL = leg.payoffAtDate(ctx.underlyingPrice, simTs, ctx.riskFreeRate, 0);
+              legPnlEl.textContent = formatCurrency(legPnL);
+              legPnlEl.className = `leg-pnl-badge font-mono ${getLegPnlBadgeClass(legPnL)}`;
+            }
+          }
+        }
+      }
+
+      function renderPositions() {
+        hideLegIvPopover();
+        const container = document.getElementById('positionsContainer');
+        const ctx = window.context;
+        const simTs = buildSimTimestamp(ctx.simDate, ctx.simTime);
+
+        if (ctx.positions.length === 0) {
+          container.innerHTML = `
+            <div class="text-center py-5 rounded border border-secondary border-opacity-25" style="background-color: var(--bg-panel);">
+              <i class="fa-solid fa-layer-group text-muted fs-2 d-block mb-2"></i>
+              <p class="text-muted mb-2">No positions in the workspace yet.</p>
+              <button type="button" class="btn btn-primary btn-sm" data-action="add-position">
+                <i class="fa-solid fa-plus me-1"></i>Create First Position
+              </button>
+            </div>
+          `;
+          return;
+        }
+
+        container.innerHTML = ctx.positions.map(pos => {
+          const closedPnL = pos.realizedPnL();
+          const unrealizedPnL = pos.unrealizedPnL(ctx.underlyingPrice, simTs, ctx.riskFreeRate);
+          const totalPnL = pos.totalPnL(ctx.underlyingPrice, simTs, ctx.riskFreeRate);
+          const openCash = pos.netOpenCost();
+          const earliestExp = pos.getEarliestOpenExpiration();
+          const dteText = earliestExp
+            ? `${Math.max(0, (earliestExp.getTime() - simTs.getTime()) / MS_PER_DAY).toFixed(1)} DTE`
+            : 'No Active Exp';
+
+          const legsHtml = pos.legs.map(leg => {
+            const isOption = leg instanceof Option;
+            const isClosed = leg.isClosed();
+            const kindValue = isOption ? leg.type : (leg instanceof Stock ? 'stock' : 'future');
+
+            const rowClass = isClosed
+              ? 'row-closed'
+              : (leg.quantity > 0 ? 'row-long' : (leg.quantity < 0 ? 'row-short' : ''));
+            const qtyClass = leg.quantity > 0 ? 'qty-positive' : (leg.quantity < 0 ? 'qty-negative' : '');
+
+            const bsVal = isOption
+              ? leg.theoreticalPrice(ctx.underlyingPrice, simTs, ctx.riskFreeRate, 0)
+              : null;
+
+            const legIvInt = isOption ? Math.round(leg.iv * 100) : '';
+            const legPnL = leg.payoffAtDate(ctx.underlyingPrice, simTs, ctx.riskFreeRate, 0);
+
+            return `
+              <tr class="${rowClass}" data-pos-id="${pos.id}" data-leg-id="${leg.id}">
+                <td style="width: 96px;">
+                  <select class="form-select form-select-sm fw-medium" data-leg-field="kind">
+                    <option value="call" ${kindValue === 'call' ? 'selected' : ''}>Call</option>
+                    <option value="put" ${kindValue === 'put' ? 'selected' : ''}>Put</option>
+                    <option value="stock" ${kindValue === 'stock' ? 'selected' : ''}>Stock</option>
+                    <option value="future" ${kindValue === 'future' ? 'selected' : ''}>Future</option>
+                  </select>
+                </td>
+                <td style="width: 74px;">
+                  <input type="number" step="1" class="form-control form-control-sm font-mono text-center ${qtyClass}"
+                    value="${leg.quantity}" data-leg-field="quantity">
+                </td>
+                <td style="width: 90px;">
+                  <input type="number" step="0.5" min="0" class="form-control form-control-sm font-mono"
+                    value="${isOption ? leg.strike : ''}" ${!isOption ? 'disabled placeholder="-"' : ''}
+                    data-leg-field="strike">
+                </td>
+                <td style="width: 126px;">
+                  <input type="date" class="form-control form-control-sm font-mono"
+                    value="${isOption ? leg.expirationDate : ''}" ${!isOption ? 'disabled' : ''}
+                    data-leg-field="expirationDate">
+                </td>
+                <td style="width: 90px;">
+                  <input type="time" class="form-control form-control-sm font-mono"
+                    value="${isOption ? leg.expirationTime : ''}" ${!isOption ? 'disabled' : ''}
+                    data-leg-field="expirationTime">
+                </td>
+                <td style="width: 74px;">
+                  <input type="number" step="1" min="5" max="250" class="form-control form-control-sm font-mono text-center"
+                    value="${leg.multiplier}" data-leg-field="multiplier">
+                </td>
+                <td style="width: 74px;">
+                  <input type="number" step="1" min="5" max="250" class="form-control form-control-sm font-mono"
+                    value="${legIvInt}" ${!isOption ? 'disabled placeholder="-"' : ''}
+                    title="Click or focus to open IV slider (5% - 250%)"
+                    data-leg-field="iv">
+                </td>
+                <td style="width: 124px;">
+                  <input type="date" class="form-control form-control-sm font-mono"
+                    value="${escapeHtml(leg.openDate)}" data-leg-field="openDate">
+                </td>
+                <td style="width: 90px;">
+                  <input type="number" step="0.01" class="form-control form-control-sm font-mono"
+                    value="${leg.openPrice}" data-leg-field="openPrice">
+                </td>
+                <td style="width: 124px;">
+                  <input type="date" class="form-control form-control-sm font-mono"
+                    value="${escapeHtml(leg.closeDate)}" data-leg-field="closeDate">
+                </td>
+                <td style="width: 90px;">
+                  <input type="number" step="0.01" class="form-control form-control-sm font-mono"
+                    placeholder="Open" value="${leg.closePrice !== null ? leg.closePrice : ''}"
+                    data-leg-field="closePrice">
+                </td>
+                <td style="width: 92px;" class="text-center">
+                  ${isOption ? `
+                    <button type="button" class="bs-badge font-mono" title="Click to copy BS price into Entry Price" data-action="copy-bs">
+                      <span id="bs_val_${leg.id}">${bsVal.toFixed(2)}</span>
+                      <i class="fa-solid fa-arrow-left"></i>
+                    </button>
+                  ` : '<span class="text-muted small">-</span>'}
+                </td>
+                <td style="width: 96px;" class="text-end">
+                  <span id="leg_pnl_${leg.id}" class="leg-pnl-badge font-mono ${getLegPnlBadgeClass(legPnL)}"
+                    title="${isClosed ? 'Realized P&L (Closed Leg)' : 'Unrealized P&L at current Spot & Date/Time'}">
+                    ${formatCurrency(legPnL)}
+                  </span>
+                </td>
+                <td class="text-end text-nowrap" style="width: 76px;">
+                  ${!isClosed ? `
+                    <button type="button" class="btn btn-outline-warning btn-sm py-0 px-1" title="Close at BS" data-action="close-leg">
+                      <i class="fa-solid fa-square-check"></i>
+                    </button>
+                  ` : `
+                    <button type="button" class="btn btn-outline-info btn-sm py-0 px-1" title="Reopen leg" data-action="reopen-leg">
+                      <i class="fa-solid fa-rotate-left"></i>
+                    </button>
+                  `}
+                  <button type="button" class="btn btn-outline-danger btn-sm py-0 px-1 ms-1" title="Delete leg" data-action="remove-leg">
+                    <i class="fa-solid fa-trash"></i>
+                  </button>
+                </td>
+              </tr>
+            `;
+          }).join('');
+
+          return `
+            <div class="position-card ${!pos.visible ? 'hidden-chart' : ''}" style="border-top-color: ${pos.color};" data-pos-id="${pos.id}">
+              <div class="position-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div class="d-flex align-items-center gap-2">
+                  <input type="color" class="color-dot-input" value="${pos.color}" title="Change curve color" data-pos-field="color">
+                  <input type="text" class="form-control form-control-sm fw-bold border-0 bg-transparent px-1"
+                    style="width: 200px; font-size: 0.92rem;" value="${escapeHtml(pos.name)}" data-pos-field="name">
+                  <span class="badge bg-dark border border-secondary border-opacity-50 font-mono text-muted">${dteText}</span>
+                </div>
+
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                  <div class="pnl-pill font-mono" title="Profit/Loss locked in from closed legs">
+                    <span class="text-muted">Realized P&amp;L:</span>
+                    <span id="pos_realized_${pos.id}" class="fw-bold ${getPnlTextClass(closedPnL)}">${formatCurrency(closedPnL)}</span>
+                  </div>
+                  <div class="pnl-pill font-mono" title="Floating Profit/Loss of open legs at current Spot, Date/Time & IV">
+                    <span class="text-muted">Unrealized P&amp;L:</span>
+                    <span id="pos_unrealized_${pos.id}" class="fw-bold ${getPnlTextClass(unrealizedPnL)}">${formatCurrency(unrealizedPnL)}</span>
+                  </div>
+                  <div class="pnl-pill font-mono" style="border-color: rgba(56, 189, 248, 0.45);" title="Total P&L = Realized P&L + Unrealized P&L (matches T+x curve at Spot)">
+                    <span class="text-info">Total P&amp;L:</span>
+                    <span id="pos_total_${pos.id}" class="fw-bold ${getPnlTextClass(totalPnL)}">${formatCurrency(totalPnL)}</span>
+                  </div>
+                  <div class="pnl-pill font-mono" title="Initial net credit (+) or debit (-) of open legs">
+                    <span class="text-muted">Open Cost/Credit:</span>
+                    <span id="pos_opennet_${pos.id}" class="fw-bold ${getPnlTextClass(openCash)}">${formatCurrency(openCash)}</span>
+                  </div>
+
+                  <div class="btn-group btn-group-sm ms-1">
+                    <button type="button" class="btn btn-outline-secondary" title="${pos.visible ? 'Hide on chart' : 'Show on chart'}" data-action="toggle-visible">
+                      <i class="fa-solid ${pos.visible ? 'fa-eye text-info' : 'fa-eye-slash'}"></i>
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary" title="Duplicate position to simulate adjustment" data-action="duplicate-pos">
+                      <i class="fa-regular fa-copy"></i>
+                    </button>
+                    <button type="button" class="btn btn-outline-danger" title="Delete position" data-action="delete-pos">
+                      <i class="fa-solid fa-xmark"></i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="table-responsive">
+                <table class="table table-dark table-legs">
+                  <thead>
+                    <tr>
+                      <th>Type</th>
+                      <th class="text-center">Qty</th>
+                      <th>Strike</th>
+                      <th>Expiration</th>
+                      <th>Exp. Time</th>
+                      <th class="text-center">Mult.</th>
+                      <th>IV (%)</th>
+                      <th>Open Date</th>
+                      <th>Entry Price</th>
+                      <th>Close Date</th>
+                      <th>Close Price</th>
+                      <th class="text-center">BS</th>
+                      <th class="text-end">P&amp;L ($)</th>
+                      <th class="text-end">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${legsHtml || `<tr><td colspan="14" class="text-center text-muted py-3">No legs yet. Click "+ Add Leg" below to add an option, stock, or future.</td></tr>`}
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="p-2 d-flex justify-content-between align-items-center" style="background-color: #13171e; border-bottom-left-radius: 0.6rem; border-bottom-right-radius: 0.6rem;">
+                <button type="button" class="btn btn-outline-primary btn-sm" data-action="add-leg">
+                  <i class="fa-solid fa-plus me-1"></i>Add Leg
+                </button>
+                <span class="text-muted small d-none d-sm-inline">Positive Qty = Long, Negative Qty = Short</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderAll() {
+        updateTimeSliderUI();
+        updateGlobalIvUI();
+        renderPositions();
+        renderChart();
+      }
+
+      function syncSidebarInputsFromContext() {
+        const ctx = window.context;
+        document.getElementById('inpUnderlying').value = ctx.underlyingPrice;
+        document.getElementById('inpSimDate').value = ctx.simDate;
+        document.getElementById('inpSimTime').value = ctx.simTime;
+        document.getElementById('inpMarketOpen').value = ctx.marketOpenTime;
+        document.getElementById('inpMarketClose').value = ctx.marketCloseTime;
+        document.getElementById('inpRiskFree').value = (ctx.riskFreeRate * 100).toFixed(2);
+        document.getElementById('inpDefExpDate').value = ctx.defaultExpirationDate;
+        document.getElementById('inpDefExpTime').value = ctx.defaultExpirationTime;
+        updateGlobalIvUI();
+      }
+
+      // =========================================================================
+      // 8. STATE MUTATION ACTIONS
+      // =========================================================================
+
+      function addPosition() {
+        const ctx = window.context;
+        const idx = ctx.positions.length + 1;
+        const defaultStrike = Number(Math.round(ctx.underlyingPrice).toFixed(1));
+        const simTs = buildSimTimestamp(ctx.simDate, ctx.simTime);
+
+        const opt = new Option({
+          type: 'call',
+          quantity: 1,
+          strike: defaultStrike,
+          openPrice: 0,
+          multiplier: 100,
+          expirationDate: ctx.defaultExpirationDate,
+          expirationTime: ctx.defaultExpirationTime,
+          iv: ctx.defaultIv,
+          openDate: ctx.simDate
+        });
+        opt.openPrice = opt.theoreticalPrice(ctx.underlyingPrice, simTs, ctx.riskFreeRate, 0);
+
+        const pos = new Position({
+          name: `#${idx} New Strategy`,
+          color: getNextPaletteColor(),
+          visible: true,
+          legs: [opt]
+        });
+
+        ctx.positions.push(pos);
+        renderAll();
+      }
+
+      function addLegToPosition(posId) {
+        const pos = window.context.positions.find(p => p.id === posId);
+        if (!pos) return;
+        const ctx = window.context;
+        const simTs = buildSimTimestamp(ctx.simDate, ctx.simTime);
+
+        const opt = new Option({
+          type: 'call',
+          quantity: 1,
+          strike: Number(Math.round(ctx.underlyingPrice).toFixed(1)),
+          openPrice: 0,
+          multiplier: 100,
+          expirationDate: ctx.defaultExpirationDate,
+          expirationTime: ctx.defaultExpirationTime,
+          iv: ctx.defaultIv,
+          openDate: ctx.simDate
+        });
+        opt.openPrice = opt.theoreticalPrice(ctx.underlyingPrice, simTs, ctx.riskFreeRate, 0);
+        pos.addLeg(opt);
+        renderAll();
+      }
+
+      function handleLegFieldChange(posId, legId, field, rawValue) {
+        const pos = window.context.positions.find(p => p.id === posId);
+        if (!pos) return;
+        const idx = pos.legs.findIndex(l => l.id === legId);
+        if (idx === -1) return;
+
+        const old = pos.legs[idx];
+        const ctx = window.context;
+        const simTs = buildSimTimestamp(ctx.simDate, ctx.simTime);
+
+        if (field === 'kind') {
+          if (rawValue === 'stock') {
+            pos.legs[idx] = new Stock({
+              id: old.id,
+              quantity: old.quantity === 1 ? 100 : old.quantity,
+              openPrice: round2(ctx.underlyingPrice),
+              multiplier: 1,
+              openDate: old.openDate,
+              closeDate: old.closeDate,
+              closePrice: old.closePrice
+            });
+          } else if (rawValue === 'future') {
+            pos.legs[idx] = new Future({
+              id: old.id,
+              quantity: old.quantity,
+              openPrice: round2(ctx.underlyingPrice),
+              multiplier: 100,
+              openDate: old.openDate,
+              closeDate: old.closeDate,
+              closePrice: old.closePrice
+            });
+          } else {
+            const opt = new Option({
+              id: old.id,
+              type: rawValue,
+              quantity: old.quantity,
+              strike: old.strike || Number(Math.round(ctx.underlyingPrice).toFixed(1)),
+              openPrice: old.openPrice,
+              multiplier: 100,
+              expirationDate: old.expirationDate || ctx.defaultExpirationDate,
+              expirationTime: old.expirationTime || ctx.defaultExpirationTime,
+              iv: old.iv !== undefined ? old.iv : ctx.defaultIv,
+              openDate: old.openDate,
+              closeDate: old.closeDate,
+              closePrice: old.closePrice
+            });
+            if (!(old instanceof Option)) {
+              opt.openPrice = opt.theoreticalPrice(ctx.underlyingPrice, simTs, ctx.riskFreeRate, 0);
+            }
+            pos.legs[idx] = opt;
+          }
+          renderAll();
+          return;
+        }
+
+        if (field === 'quantity') {
+          const v = parseFloat(rawValue);
+          if (!isNaN(v)) old.quantity = v;
+        } else if (field === 'strike') {
+          const v = parseFloat(rawValue);
+          if (!isNaN(v) && v >= 0) old.strike = v;
+        } else if (field === 'multiplier') {
+          const v = parseFloat(rawValue);
+          if (!isNaN(v) && v > 0) old.multiplier = v;
+        } else if (field === 'expirationDate') {
+          if (rawValue) old.expirationDate = rawValue;
+        } else if (field === 'expirationTime') {
+          if (rawValue) old.expirationTime = rawValue;
+        } else if (field === 'iv') {
+          const v = parseFloat(rawValue);
+          if (!isNaN(v) && v > 0) {
+            const clampedPct = Math.max(5, Math.min(250, Math.round(v)));
+            old.iv = clampedPct / 100;
+          }
+        } else if (field === 'openDate') {
+          old.openDate = rawValue;
+        } else if (field === 'openPrice') {
+          const v = parseFloat(rawValue);
+          if (!isNaN(v)) old.openPrice = round2(v);
+        } else if (field === 'closeDate') {
+          old.closeDate = rawValue;
+        } else if (field === 'closePrice') {
+          old.closePrice = rawValue === '' ? null : (isNaN(parseFloat(rawValue)) ? null : round2(parseFloat(rawValue)));
+        }
+
+        renderAll();
+      }
+
+      // =========================================================================
+      // 9. IMPORT / EXPORT JSON MODAL
+      // =========================================================================
+
+      function openJsonModal(mode) {
+        hideLegIvPopover();
+        if (!jsonModalInstance) {
+          jsonModalInstance = new bootstrap.Modal(document.getElementById('jsonModal'));
+        }
+
+        const titleEl = document.getElementById('jsonModalTitle');
+        const descEl = document.getElementById('jsonModalDesc');
+        const textarea = document.getElementById('jsonTextarea');
+        const alertEl = document.getElementById('jsonAlert');
+        const btnDownload = document.getElementById('btnDownloadJson');
+        const btnCopy = document.getElementById('btnCopyJson');
+        const btnApply = document.getElementById('btnApplyImport');
+
+        alertEl.classList.add('d-none');
+
+        if (mode === 'export') {
+          titleEl.textContent = 'Export Simulation Context (JSON)';
+          descEl.textContent = 'Copy this JSON text and save it into a local file to restore your simulation later.';
+          const serialized = {
+            ...window.context,
+            positions: window.context.positions.map(p => p.toJSON())
+          };
+          textarea.value = JSON.stringify(serialized, null, 2);
+          textarea.readOnly = true;
+          btnDownload.classList.remove('d-none');
+          btnCopy.classList.remove('d-none');
+          btnApply.classList.add('d-none');
+        } else {
+          titleEl.textContent = 'Import Simulation Context (JSON)';
+          descEl.textContent = 'Paste a previously exported simulation JSON below and click "Load Simulation".';
+          textarea.value = '';
+          textarea.readOnly = false;
+          btnDownload.classList.add('d-none');
+          btnCopy.classList.add('d-none');
+          btnApply.classList.remove('d-none');
+        }
+
+        jsonModalInstance.show();
+      }
+
+      function openAboutModal() {
+        hideLegIvPopover();
+        if (!aboutModalInstance) {
+          const modalEl = document.getElementById('aboutModal');
+          aboutModalInstance = new bootstrap.Modal(modalEl);
+          modalEl.addEventListener('hidden.bs.modal', markAboutModalAccepted);
+        }
+        aboutModalInstance.show();
+      }
+	  
+	  function initAboutModal() {
+		const storageKey = 'options_sim_about_accepted_v1';
+		const modalEl = document.getElementById('aboutModal');
+		const closeBtn = modalEl.querySelector('.btn-close');
+		const acceptBtn = document.getElementById('btn-accept-about');
+		const accepted = localStorage.getItem(storageKey) === 'true';
+
+		if (!accepted) {
+			// Primera visita: ocultar X y bloquear cierre accidental
+			closeBtn.classList.add('d-none');
+			const modal = new bootstrap.Modal(modalEl, {
+			  backdrop: 'static',
+			  keyboard: false
+			});
+			modal.show();
+
+			acceptBtn.addEventListener('click', () => {
+			  localStorage.setItem(storageKey, 'true');
+			  closeBtn.classList.remove('d-none');
+			  // Restaurar cierre normal para futuras aperturas desde el botón About
+			  const instance = bootstrap.Modal.getInstance(modalEl);
+			  if (instance) {
+				instance._config.backdrop = true;
+				instance._config.keyboard = true;
+			  }
+			}, { once: true });
+		}
+	  }
+
+      function markAboutModalAccepted() {
+        try {
+          window.localStorage.setItem(ABOUT_STORAGE_KEY, '1');
+        } catch (err) {
+          // Ignore storage restrictions in private/sandboxed browsing contexts
+        }
+      }
+
+      function checkFirstVisitAbout() {
+        let alreadySeen = false;
+        try {
+          alreadySeen = window.localStorage.getItem(ABOUT_STORAGE_KEY) === '1';
+        } catch (err) {
+          alreadySeen = false;
+        }
+        if (!alreadySeen) {
+          openAboutModal();
+        }
+      }
+
+      function copyJsonToClipboard() {
+        const textarea = document.getElementById('jsonTextarea');
+        textarea.select();
+        document.execCommand('copy');
+        const btn = document.getElementById('btnCopyJson');
+        const origHtml = btn.innerHTML;
+        btn.innerHTML = '<i class="fa-solid fa-check me-1"></i>Copied!';
+        setTimeout(() => { btn.innerHTML = origHtml; }, 1500);
+      }
+
+      function downloadJsonFile() {
+        const content = document.getElementById('jsonTextarea').value;
+        const blob = new Blob([content], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `options-simulation-${window.context.simDate || 'export'}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+
+      function applyImportedJson() {
+        const rawText = document.getElementById('jsonTextarea').value.trim();
+        const alertEl = document.getElementById('jsonAlert');
+
+        try {
+          if (!rawText) throw new Error('Please paste valid JSON content.');
+          const parsed = JSON.parse(rawText);
+          if (!parsed || !Array.isArray(parsed.positions)) {
+            throw new Error('Invalid simulation format: missing "positions" array.');
+          }
+
+          const underlying = Number(parsed.underlyingPrice) || 25;
+          const simDate = parsed.simDate || toDateInputString(new Date()) || '2026-12-02';
+          const marketOpenTime = parsed.marketOpenTime || '09:30';
+          const marketCloseTime = parsed.marketCloseTime || '16:00';
+
+          window.context = {
+            underlyingPrice: underlying,
+            baseDate: parsed.baseDate || simDate,
+            simDate: simDate,
+            simTime: parsed.simTime || marketOpenTime,
+            marketOpenTime: marketOpenTime,
+            marketCloseTime: marketCloseTime,
+            riskFreeRate: parsed.riskFreeRate !== undefined ? Number(parsed.riskFreeRate) : 0.025,
+            defaultIv: parsed.defaultIv !== undefined ? Number(parsed.defaultIv) : 0.20,
+            defaultExpirationDate: parsed.defaultExpirationDate || getNearestThirdFriday90Days(simDate),
+            defaultExpirationTime: parsed.defaultExpirationTime || '16:00',
+            xMin: parsed.xMin !== undefined ? Number(parsed.xMin) : 5,
+            xMax: parsed.xMax !== undefined ? Number(parsed.xMax) : 50,
+            positions: parsed.positions.map(p => new Position(p))
+          };
+
+          syncSidebarInputsFromContext();
+          renderAll();
+          if (jsonModalInstance) jsonModalInstance.hide();
+        } catch (err) {
+          alertEl.textContent = `Error loading JSON: ${err.message}`;
+          alertEl.classList.remove('d-none');
+        }
+      }
+
+      // =========================================================================
+      // 10. EVENT LISTENERS & DELEGATION (ZERO INLINE HANDLERS)
+      // =========================================================================
+
+      function bindEvents() {
+        document.getElementById('btnAddPosNav').addEventListener('click', addPosition);
+        document.getElementById('btnAddPosHeader').addEventListener('click', addPosition);
+
+        document.getElementById('btnClearAll').addEventListener('click', () => {
+          window.context.positions = [];
+          renderAll();
+        });
+
+        document.getElementById('btnOpenImport').addEventListener('click', () => openJsonModal('import'));
+        document.getElementById('btnOpenExport').addEventListener('click', () => openJsonModal('export'));
+        document.getElementById('btnOpenAbout').addEventListener('click', openAboutModal);
+        document.getElementById('btnAcceptAbout').addEventListener('click', markAboutModalAccepted);
+
+        document.getElementById('btnCopyJson').addEventListener('click', copyJsonToClipboard);
+        document.getElementById('btnDownloadJson').addEventListener('click', downloadJsonFile);
+        document.getElementById('btnApplyImport').addEventListener('click', applyImportedJson);
+
+        document.getElementById('btnMaximizeChart').addEventListener('click', () => {
+          toggleChartExpandDown();
+        });
+
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            if (activePopoverLegRef) {
+              hideLegIvPopover();
+            } else if (isChartExpandedDown) {
+              toggleChartExpandDown(false);
+            }
+          }
+        });
+
+        window.addEventListener('resize', () => {
+          hideLegIvPopover();
+          const chartDiv = document.getElementById('payoffChart');
+          if (chartDiv) Plotly.Plots.resize(chartDiv);
+        });
+
+        window.addEventListener('scroll', () => {
+          if (activePopoverLegRef) hideLegIvPopover();
+        }, true);
+
+        const inpUnderlying = document.getElementById('inpUnderlying');
+        const onUnderlyingInput = () => {
+          const val = parseFloat(inpUnderlying.value);
+          if (!isNaN(val) && val > 0) {
+            window.context.underlyingPrice = val;
+            recenterChartAroundUnderlying(val);
+            renderChart();
+            refreshLiveReadouts();
+          }
+        };
+        inpUnderlying.addEventListener('input', onUnderlyingInput);
+        inpUnderlying.addEventListener('change', onUnderlyingInput);
+
+        document.getElementById('underlyingStepGroup').addEventListener('click', (e) => {
+          const btn = e.target.closest('button[data-step]');
+          if (!btn) return;
+          const delta = parseFloat(btn.dataset.step);
+          if (!isNaN(delta)) {
+            applyUnderlyingDelta(delta);
+          }
+        });
+
+        document.getElementById('inpSimDate').addEventListener('change', (e) => {
+          if (!e.target.value) return;
+          window.context.simDate = e.target.value;
+          window.context.baseDate = e.target.value;
+          renderAll();
+        });
+
+        document.getElementById('inpSimTime').addEventListener('change', (e) => {
+          if (!e.target.value) return;
+          const openMins = timeStringToMinutes(window.context.marketOpenTime, 570);
+          const closeMins = Math.max(openMins, timeStringToMinutes(window.context.marketCloseTime, 960));
+          const clampedMins = Math.max(openMins, Math.min(closeMins, timeStringToMinutes(e.target.value, openMins)));
+          window.context.simTime = minutesToTimeString(clampedMins);
+          e.target.value = window.context.simTime;
+          updateTimeSliderUI();
+          renderChart();
+          refreshLiveReadouts();
+        });
+
+        document.getElementById('sliderDate').addEventListener('input', (e) => {
+          const baseDayTs = new Date(`${window.context.baseDate}T12:00:00`).getTime();
+          if (isNaN(baseDayTs)) return;
+          const offsetDays = Math.max(0, Math.round(Number(e.target.value) || 0));
+          const targetDate = new Date(baseDayTs + offsetDays * MS_PER_DAY);
+          window.context.simDate = toDateInputString(targetDate);
+          document.getElementById('inpSimDate').value = window.context.simDate;
+          updateTimeSliderUI();
+          renderChart();
+          refreshLiveReadouts();
+        });
+
+        document.getElementById('inpMarketOpen').addEventListener('change', (e) => {
+          if (!e.target.value) return;
+          window.context.marketOpenTime = e.target.value;
+          if (timeStringToMinutes(window.context.marketCloseTime, 960) < timeStringToMinutes(e.target.value, 570)) {
+            window.context.marketCloseTime = e.target.value;
+            document.getElementById('inpMarketClose').value = e.target.value;
+          }
+          updateTimeSliderUI();
+          renderChart();
+          refreshLiveReadouts();
+        });
+
+        document.getElementById('inpMarketClose').addEventListener('change', (e) => {
+          if (!e.target.value) return;
+          window.context.marketCloseTime = e.target.value;
+          if (timeStringToMinutes(e.target.value, 960) < timeStringToMinutes(window.context.marketOpenTime, 570)) {
+            window.context.marketOpenTime = e.target.value;
+            document.getElementById('inpMarketOpen').value = e.target.value;
+          }
+          updateTimeSliderUI();
+          renderChart();
+          refreshLiveReadouts();
+        });
+
+        document.getElementById('sliderTime').addEventListener('input', (e) => {
+          const mins = Number(e.target.value);
+          if (isNaN(mins)) return;
+          window.context.simTime = minutesToTimeString(mins);
+          document.getElementById('inpSimTime').value = window.context.simTime;
+          updateTimeSliderUI();
+          renderChart();
+          refreshLiveReadouts();
+        });
+
+        document.getElementById('inpRiskFree').addEventListener('change', (e) => {
+          const val = parseFloat(e.target.value);
+          if (!isNaN(val)) {
+            window.context.riskFreeRate = val / 100;
+            renderChart();
+            refreshLiveReadouts();
+          }
+        });
+
+        const inpGlobalIv = document.getElementById('inpGlobalIv');
+        inpGlobalIv.addEventListener('input', (e) => {
+          const val = parseFloat(e.target.value);
+          if (!isNaN(val) && val >= 5 && val <= 250) {
+            applyGlobalVolatilityChange(val);
+          }
+        });
+        inpGlobalIv.addEventListener('change', (e) => {
+          applyGlobalVolatilityChange(e.target.value);
+        });
+
+        document.getElementById('sliderGlobalIv').addEventListener('input', (e) => {
+          applyGlobalVolatilityChange(e.target.value);
+        });
+
+        document.getElementById('btnResetGlobalIv').addEventListener('click', () => {
+          applyGlobalVolatilityChange(30);
+        });
+
+        document.getElementById('inpDefExpDate').addEventListener('change', (e) => {
+          if (e.target.value) {
+            window.context.defaultExpirationDate = e.target.value;
+          }
+        });
+
+        document.getElementById('inpDefExpTime').addEventListener('change', (e) => {
+          if (e.target.value) {
+            window.context.defaultExpirationTime = e.target.value;
+          }
+        });
+
+        document.getElementById('chartZoomControls').addEventListener('click', (e) => {
+          const btn = e.target.closest('button');
+          if (!btn) return;
+          if (btn.dataset.zoom) {
+            setChartPercentZoom(parseFloat(btn.dataset.zoom));
+          } else if (btn.dataset.action === 'fit-strikes') {
+            autoFitChartXRange();
+          }
+        });
+
+        document.getElementById('btnCloseLegIvPopover').addEventListener('click', hideLegIvPopover);
+
+        document.getElementById('sliderPopoverLegIv').addEventListener('input', (e) => {
+          if (!activePopoverLegRef) return;
+          const { posId, legId, inputEl } = activePopoverLegRef;
+          const pos = window.context.positions.find(p => p.id === posId);
+          if (!pos) return;
+          const leg = pos.legs.find(l => l.id === legId);
+          if (!leg || !(leg instanceof Option)) return;
+
+          const clampedPct = Math.max(5, Math.min(250, Math.round(Number(e.target.value) || 20)));
+          leg.iv = clampedPct / 100;
+          if (inputEl) inputEl.value = String(clampedPct);
+          document.getElementById('lblPopoverLegIv').textContent = `${clampedPct}%`;
+
+          renderChart();
+          refreshLiveReadouts();
+        });
+
+        document.addEventListener('mousedown', (e) => {
+          if (!activePopoverLegRef) return;
+          const popover = document.getElementById('legIvPopover');
+          if (popover.contains(e.target) || e.target === activePopoverLegRef.inputEl) return;
+          hideLegIvPopover();
+        });
+
+        const posContainer = document.getElementById('positionsContainer');
+
+        posContainer.addEventListener('focusin', (e) => {
+          const target = e.target;
+          if (target && target.dataset && target.dataset.legField === 'iv' && !target.disabled) {
+            const card = target.closest('[data-pos-id]');
+            const row = target.closest('[data-leg-id]');
+            if (card && row) {
+              showLegIvPopover(target, card.dataset.posId, row.dataset.legId);
+            }
+          }
+        });
+
+        posContainer.addEventListener('input', (e) => {
+          const target = e.target;
+          if (target && target.dataset && target.dataset.legField === 'iv') {
+            const card = target.closest('[data-pos-id]');
+            const row = target.closest('[data-leg-id]');
+            if (!card || !row) return;
+            const pos = window.context.positions.find(p => p.id === card.dataset.posId);
+            if (!pos) return;
+            const leg = pos.legs.find(l => l.id === row.dataset.legId);
+            if (!leg || !(leg instanceof Option)) return;
+
+            const v = parseFloat(target.value);
+            if (!isNaN(v) && v >= 5 && v <= 250) {
+              const clampedPct = Math.round(v);
+              leg.iv = clampedPct / 100;
+              if (activePopoverLegRef && activePopoverLegRef.legId === leg.id) {
+                document.getElementById('sliderPopoverLegIv').value = String(clampedPct);
+                document.getElementById('lblPopoverLegIv').textContent = `${clampedPct}%`;
+              }
+              renderChart();
+              refreshLiveReadouts();
+            }
+          }
+        });
+
+        posContainer.addEventListener('click', (e) => {
+          const actionBtn = e.target.closest('[data-action]');
+          if (!actionBtn) return;
+
+          const action = actionBtn.dataset.action;
+          if (action === 'add-position') {
+            addPosition();
+            return;
+          }
+
+          const card = actionBtn.closest('[data-pos-id]');
+          if (!card) return;
+          const posId = card.dataset.posId;
+          const pos = window.context.positions.find(p => p.id === posId);
+          if (!pos) return;
+
+          if (action === 'toggle-visible') {
+            pos.visible = !pos.visible;
+            renderAll();
+          } else if (action === 'duplicate-pos') {
+            const raw = pos.toJSON();
+            raw.id = generateId('pos');
+            raw.name = `${pos.name} (Copy)`;
+            raw.color = getNextPaletteColor();
+            raw.legs = raw.legs.map(l => ({ ...l, id: generateId('leg') }));
+            window.context.positions.push(new Position(raw));
+            renderAll();
+          } else if (action === 'delete-pos') {
+            window.context.positions = window.context.positions.filter(p => p.id !== posId);
+            renderAll();
+          } else if (action === 'add-leg') {
+            addLegToPosition(posId);
+          } else {
+            const row = actionBtn.closest('[data-leg-id]');
+            if (!row) return;
+            const legId = row.dataset.legId;
+            const leg = pos.legs.find(l => l.id === legId);
+            if (!leg) return;
+
+            if (action === 'copy-bs' && leg instanceof Option) {
+              const simTs = buildSimTimestamp(window.context.simDate, window.context.simTime);
+              leg.openPrice = leg.theoreticalPrice(window.context.underlyingPrice, simTs, window.context.riskFreeRate, 0);
+              renderAll();
+            } else if (action === 'close-leg') {
+              const simTs = buildSimTimestamp(window.context.simDate, window.context.simTime);
+              const closePrice = leg instanceof Option
+                ? leg.theoreticalPrice(window.context.underlyingPrice, simTs, window.context.riskFreeRate, 0)
+                : round2(window.context.underlyingPrice);
+              pos.closeLeg(legId, closePrice, window.context.simDate);
+              renderAll();
+            } else if (action === 'reopen-leg') {
+              leg.closeDate = '';
+              leg.closePrice = null;
+              renderAll();
+            } else if (action === 'remove-leg') {
+              pos.removeLeg(legId);
+              renderAll();
+            }
+          }
+        });
+
+        posContainer.addEventListener('change', (e) => {
+          const target = e.target;
+          const card = target.closest('[data-pos-id]');
+          if (!card) return;
+          const posId = card.dataset.posId;
+          const pos = window.context.positions.find(p => p.id === posId);
+          if (!pos) return;
+
+          if (target.dataset.posField) {
+            pos[target.dataset.posField] = target.value;
+            renderAll();
+            return;
+          }
+
+          if (target.dataset.legField) {
+            const row = target.closest('[data-leg-id]');
+            if (!row) return;
+            handleLegFieldChange(posId, row.dataset.legId, target.dataset.legField, target.value);
+          }
+        });
+      }
+
+      // =========================================================================
+      // 11. BOOTSTRAP APPLICATION
+      // =========================================================================
+
+      window.addEventListener('DOMContentLoaded', () => {
+        syncSidebarInputsFromContext();
+        bindEvents();
+        renderAll();
+        attachPlotlyEvents();
+        checkFirstVisitAbout();
+		initAboutModal();
+      });
+    })();
+  </script>
+</body>
+</html>
