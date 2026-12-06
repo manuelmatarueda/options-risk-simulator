@@ -1086,6 +1086,112 @@
           leg.status = 'closed';
         }
 
+        closePartialLeg(legId, closePrice, closeDate, unitsToClose = 1) {
+          const idx = this.legs.findIndex(l => l.id === legId);
+          if (idx === -1) return;
+          const leg = this.legs[idx];
+          if (leg.isClosed() || leg.isDraft()) return;
+
+          const totalAbs = Math.abs(leg.quantity);
+          const stepAbs = Math.max(1, Math.min(totalAbs, Math.round(Number(unitsToClose) || 1)));
+          const roundedClose = round2(closePrice);
+          const effectiveDate = closeDate || '';
+
+          if (stepAbs >= totalAbs) {
+            this.closeLeg(legId, roundedClose, effectiveDate);
+            return;
+          }
+
+          const sign = leg.quantity >= 0 ? 1 : -1;
+          const closedQty = sign * stepAbs;
+          leg.quantity = sign * (totalAbs - stepAbs);
+
+          // Merge into an adjacent closed leg if same contract specs, entry price, close date, and close price
+          const existingClosed = this.legs.find((other, otherIdx) => {
+            if (otherIdx === idx || !other.isClosed()) return false;
+            if ((other.quantity >= 0 ? 1 : -1) !== sign) return false;
+            if (other.multiplier !== leg.multiplier) return false;
+            if (round2(other.openPrice) !== round2(leg.openPrice)) return false;
+            if (round2(other.closePrice) !== roundedClose) return false;
+            if ((other.closeDate || '') !== effectiveDate) return false;
+            if (leg instanceof Option) {
+              return (other instanceof Option)
+                && other.type === leg.type
+                && other.strike === leg.strike
+                && other.expirationDate === leg.expirationDate
+                && other.expirationTime === leg.expirationTime;
+            }
+            if (leg instanceof Stock) return other instanceof Stock;
+            if (leg instanceof Future) return other instanceof Future;
+            return false;
+          });
+
+          if (existingClosed) {
+            existingClosed.quantity += closedQty;
+            return;
+          }
+
+          const rawClosed = leg.toJSON();
+          rawClosed.id = generateId('leg');
+          rawClosed.quantity = closedQty;
+          rawClosed.closeDate = effectiveDate;
+          rawClosed.closePrice = roundedClose;
+          rawClosed.status = 'closed';
+
+          const closedSlice = hydrateLeg(rawClosed);
+          this.legs.splice(idx + 1, 0, closedSlice);
+        }
+
+        reopenPartialLeg(closedLegId, unitsToReopen = 1) {
+          const idx = this.legs.findIndex(l => l.id === closedLegId);
+          if (idx === -1) return;
+          const closedLeg = this.legs[idx];
+          if (!closedLeg.isClosed()) return;
+
+          const totalAbs = Math.abs(closedLeg.quantity);
+          const stepAbs = Math.max(1, Math.min(totalAbs, Math.round(Number(unitsToReopen) || 1)));
+          const sign = closedLeg.quantity >= 0 ? 1 : -1;
+          const reopenedQty = sign * stepAbs;
+
+          // Find matching open leg to merge the restored contracts back into
+          const matchingOpen = this.legs.find((other, otherIdx) => {
+            if (otherIdx === idx || other.isClosed() || other.isDraft()) return false;
+            if ((other.quantity >= 0 ? 1 : -1) !== sign) return false;
+            if (other.multiplier !== closedLeg.multiplier) return false;
+            if (round2(other.openPrice) !== round2(closedLeg.openPrice)) return false;
+            if ((other.openDate || '') !== (closedLeg.openDate || '')) return false;
+            if (closedLeg instanceof Option) {
+              return (other instanceof Option)
+                && other.type === closedLeg.type
+                && other.strike === closedLeg.strike
+                && other.expirationDate === closedLeg.expirationDate
+                && other.expirationTime === closedLeg.expirationTime;
+            }
+            if (closedLeg instanceof Stock) return other instanceof Stock;
+            if (closedLeg instanceof Future) return other instanceof Future;
+            return false;
+          });
+
+          if (matchingOpen) {
+            matchingOpen.quantity += reopenedQty;
+          } else {
+            const rawOpen = closedLeg.toJSON();
+            rawOpen.id = generateId('leg');
+            rawOpen.quantity = reopenedQty;
+            rawOpen.closeDate = '';
+            rawOpen.closePrice = null;
+            rawOpen.status = 'open';
+            const restoredSlice = hydrateLeg(rawOpen);
+            this.legs.splice(idx, 0, restoredSlice);
+          }
+
+          if (stepAbs >= totalAbs) {
+            this.legs = this.legs.filter(l => l.id !== closedLegId);
+          } else {
+            closedLeg.quantity = sign * (totalAbs - stepAbs);
+          }
+        }
+
         realizedPnL() {
           return round2(this.legs.reduce((acc, leg) => acc + leg.realizedPnL(), 0));
         }
@@ -1124,8 +1230,6 @@
           let sum = 0;
           for (const leg of this.legs) {
             if (leg instanceof Option && !leg.isClosed()) {
-              // Evaluate 2D volatility surface at the hypothetical x-axis underlying price (underlyingPrice)
-              // so the T+x curve remains completely invariant when the current Spot marker moves.
               const ivAtX = computeSurfaceIvForLeg(leg.strike, leg.expirationDate, leg.expirationTime, underlyingPrice);
               sum += leg.payoffAtDate(underlyingPrice, targetTs, riskFreeRate, 0, ivAtX);
             } else {
@@ -1196,7 +1300,7 @@
       }
 
       // =========================================================================
-      // 3. GLOBAL APPLICATION STATE & 2D VOLATILITY SURFACE MODEL
+      // 3. GLOBAL APPLICATION STATE (window.context — CLEAN EMPTY START)
       // =========================================================================
 
       function createDefaultContext() {
@@ -1219,10 +1323,10 @@
           marketCloseTime: marketCloseTime,
           riskFreeRate: riskFreeRate,
           defaultIv: defaultIv,
-          skewA: 120,         // Default Index Skew curvature (Smile)
-          skewB: -45,         // Default Index Skew asymmetry (higher downside put IV)
-          skewTermSlope: -10, // Default Index Skew term structure slope (%/yr)
-          skewRefExpDate: '', // User-selected or earliest active expiration date anchor
+          skewA: 120,
+          skewB: -45,
+          skewTermSlope: -10,
+          skewRefExpDate: '',
           defaultExpirationDate: defaultExpirationDate,
           defaultExpirationTime: defaultExpirationTime,
           xMin: 5,
@@ -1237,6 +1341,7 @@
       let jsonModalInstance = null;
       let aboutModalInstance = null;
       let skewModalInstance = null;
+      let activePopoverLegRef = null;
       const ABOUT_STORAGE_KEY = 'options_risk_simulator_about_seen_v1';
 
       function getNextPaletteColor() {
@@ -1248,7 +1353,7 @@
       }
 
       // =========================================================================
-      // 4. DATE SLIDER, TIME SLIDER & 2D VOLATILITY SURFACE ENGINE
+      // 4. DATE SLIDER, TIME SLIDER & 2D VOLATILITY SURFACE (SKEW + TERM STRUCTURE)
       // =========================================================================
 
       function getGlobalEarliestOpenExpiration() {
@@ -1963,6 +2068,7 @@
 
             const legIvInt = isOption ? Math.round(leg.iv * 100) : '';
             const legPnL = isDraft ? 0 : leg.payoffAtDate(ctx.underlyingPrice, simTs, ctx.riskFreeRate, 0);
+            const canPartialClose = !isDraft && !isClosed && Math.abs(leg.quantity) > 1;
 
             return `
               <tr class="${rowClass}" data-pos-id="${pos.id}" data-leg-id="${leg.id}">
@@ -2036,22 +2142,27 @@
                 </td>
                 <td style="min-width: 88px;" class="text-end">
                   <span id="leg_pnl_${leg.id}" class="leg-pnl-badge font-mono ${getLegPnlBadgeClass(legPnL)}"
-                    title="${isClosed ? 'Realized P&L (Closed Leg)' : (isDraft ? 'Draft Leg ($0.00 until opened)' : 'Unrealized P&L at current Spot & Date/Time')}">
+                    title="${isDraft ? 'Draft leg (not yet executed)' : (isClosed ? 'Realized P&L (Closed Leg)' : 'Unrealized P&L at current Spot & Date/Time')}">
                     ${formatCurrency(legPnL)}
                   </span>
                 </td>
-                <td class="text-end text-nowrap" style="min-width: 112px;">
+                <td class="text-end text-nowrap" style="min-width: 138px;">
                   ${isDraft ? `
                     <button type="button" class="btn btn-success btn-sm py-0 px-2 fw-semibold" style="min-width: 68px; font-size: 0.74rem;" title="Execute order and lock leg parameters" data-action="open-leg">
                       <i class="fa-solid fa-play me-1" style="font-size: 0.65rem;"></i>Open
                     </button>
                   ` : (!isClosed ? `
-                    <button type="button" class="btn btn-warning btn-sm py-0 px-2 fw-semibold text-dark" style="min-width: 68px; font-size: 0.74rem;" title="Close position at current Black-Scholes price" data-action="close-leg">
+                    ${canPartialClose ? `
+                      <button type="button" class="btn btn-outline-warning btn-sm py-0 px-1 fw-mono fw-semibold me-1" style="font-size: 0.72rem;" title="Scale out: close 1 contract at current BS price and keep remaining open" data-action="close-one-leg">
+                        -1
+                      </button>
+                    ` : ''}
+                    <button type="button" class="btn btn-warning btn-sm py-0 px-2 fw-semibold text-dark" style="min-width: 60px; font-size: 0.74rem;" title="Close all remaining contracts at current Black-Scholes price" data-action="close-leg">
                       <i class="fa-solid fa-square-check me-1" style="font-size: 0.68rem;"></i>Close
                     </button>
                   ` : `
-                    <button type="button" class="btn btn-outline-info btn-sm py-0 px-2" style="min-width: 68px; font-size: 0.74rem;" title="Reopen closed leg" data-action="reopen-leg">
-                      <i class="fa-solid fa-rotate-left me-1" style="font-size: 0.65rem;"></i>Reopen
+                    <button type="button" class="btn btn-outline-info btn-sm py-0 px-2 fw-mono fw-semibold" style="min-width: 68px; font-size: 0.74rem;" title="Undo partial close: return 1 closed contract back to open" data-action="reopen-one-leg">
+                      +1
                     </button>
                   `)}
                   <button type="button" class="btn btn-outline-danger btn-sm py-0 px-1 ms-1" title="Delete leg" data-action="remove-leg">
@@ -2785,6 +2896,13 @@
             } else if (action === 'open-leg') {
               leg.status = 'open';
               renderAll();
+            } else if (action === 'close-one-leg') {
+              const simTs = buildSimTimestamp(window.context.simDate, window.context.simTime);
+              const closePrice = leg instanceof Option
+                ? leg.theoreticalPrice(window.context.underlyingPrice, simTs, window.context.riskFreeRate, 0)
+                : round2(window.context.underlyingPrice);
+              pos.closePartialLeg(legId, closePrice, window.context.simDate, 1);
+              renderAll();
             } else if (action === 'close-leg') {
               const simTs = buildSimTimestamp(window.context.simDate, window.context.simTime);
               const closePrice = leg instanceof Option
@@ -2792,10 +2910,8 @@
                 : round2(window.context.underlyingPrice);
               pos.closeLeg(legId, closePrice, window.context.simDate);
               renderAll();
-            } else if (action === 'reopen-leg') {
-              leg.closeDate = '';
-              leg.closePrice = null;
-              leg.status = 'open';
+            } else if (action === 'reopen-one-leg') {
+              pos.reopenPartialLeg(legId, 1);
               applySkewToAllOpenLegs();
               renderAll();
             } else if (action === 'remove-leg') {
