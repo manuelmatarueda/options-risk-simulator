@@ -104,9 +104,25 @@
     }
 
     /* Animated Caption Overlay for Hero Carousel */
-    .hero-carousel .carousel-item {
+    .hero-carousel .carousel-inner {
       position: relative;
+      overflow: hidden;
       background-color: #0d1117;
+    }
+
+    .hero-carousel .carousel-item {
+      background-color: #0d1117;
+      transition: transform 0.6s ease-in-out, opacity 0.6s ease-in-out;
+    }
+
+    /* Keep Bootstrap carousel-fade crossfade stacked strictly on top of each other (never stacked vertically) */
+    .hero-carousel.carousel-fade .active.carousel-item-start,
+    .hero-carousel.carousel-fade .active.carousel-item-end {
+      position: absolute !important;
+      top: 0;
+      left: 0;
+      width: 100%;
+      z-index: 1;
     }
 
     .slide-caption-bar {
@@ -147,26 +163,55 @@
     }
 
     .hero-carousel .carousel-indicators [data-bs-target] {
+	  filter: none !important;
+	  background-color: rgba(248, 250, 252, 0.45) !important;
       width: 24px;
       height: 3px;
       border-radius: 2px;
       background-color: #94a3b8;
+	  opacity: 1;
     }
 
     .hero-carousel .carousel-indicators .active {
-      background-color: var(--accent-cyan);
+      /*background-color: var(--accent-cyan);*/
+	  background-color: #38bdf8 !important;
     }
 
     .hero-carousel .carousel-control-prev,
     .hero-carousel .carousel-control-next {
-      width: 6%;
-      opacity: 0.65;
-      transition: opacity 0.15s ease;
+      width: 44px;
+      height: 44px;
+      top: 50%;
+      bottom: auto;
+      transform: translateY(-50%);
+      background-color: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 50%;
+      opacity: 0.75;
+      z-index: 5;
+      transition: opacity 0.15s ease, background-color 0.15s ease;
+    }
+
+    .hero-carousel .carousel-control-prev {
+      left: 0.85rem;
+    }
+
+    .hero-carousel .carousel-control-next {
+      right: 0.85rem;
     }
 
     .hero-carousel .carousel-control-prev:hover,
     .hero-carousel .carousel-control-next:hover {
       opacity: 1;
+      background-color: rgba(30, 41, 59, 0.92);
+    }
+
+    .hero-carousel .carousel-control-prev-icon,
+    .hero-carousel .carousel-control-next-icon {
+      width: 1.15rem;
+      height: 1.15rem;
+	  filter: none !important;
+	  opacity: 0.95;
     }
 
     /* Built-in SVG Fallback Preview (shown automatically if slide images are not yet uploaded) */
@@ -279,7 +324,7 @@
         <i class="fa-solid fa-chart-line text-primary fs-5"></i>
         <span class="fw-bold fs-6 text-white">Options Risk Simulator</span>
         <span class="badge bg-primary bg-opacity-10 text-info border border-info border-opacity-25 font-mono ms-1 d-none d-sm-inline">
-          v1.0 &bull; MIT Open Source
+          v1.0 [BETA] &bull; 100% AI-Generated Code &bull; MIT Open Source
         </span>
       </div>
 
@@ -314,96 +359,27 @@
       </div>
 
       <!-- Bootstrap 5 Auto-Playing Fade Carousel (upload 1920x640 slide-1.png .. slide-4.png to repo root) -->
-      <div id="heroShowcaseCarousel" class="carousel slide carousel-fade hero-carousel" data-bs-ride="carousel" data-bs-interval="4800" data-bs-pause="hover">
+      <div id="heroShowcaseCarousel" class="carousel slide carousel-fade hero-carousel" data-bs-ride="carousel" data-bs-interval="5000" data-bs-pause="hover">
         <div class="carousel-indicators">
-          <button type="button" data-bs-target="#heroShowcaseCarousel" data-bs-slide-to="0" class="active" aria-current="true" aria-label="Slide 1: 2D IV Skew"></button>
-          <button type="button" data-bs-target="#heroShowcaseCarousel" data-bs-slide-to="1" aria-label="Slide 2: Intraday T+x Decay"></button>
-          <button type="button" data-bs-target="#heroShowcaseCarousel" data-bs-slide-to="2" aria-label="Slide 3: Multi-Strategy Overlay"></button>
-          <button type="button" data-bs-target="#heroShowcaseCarousel" data-bs-slide-to="3" aria-label="Slide 4: Order Execution & Adjustments"></button>
+          <button type="button" data-bs-target="#heroShowcaseCarousel" data-bs-slide-to="0" class="active" aria-current="true" aria-label="Slide 1: Multi-Strategy Overlay"></button>
+          <button type="button" data-bs-target="#heroShowcaseCarousel" data-bs-slide-to="1" aria-label="Slide 2: Calendars and Different Expirations"></button>
+          <button type="button" data-bs-target="#heroShowcaseCarousel" data-bs-slide-to="2" aria-label="Slide 3: Low Volatility Positions"></button>
+          <button type="button" data-bs-target="#heroShowcaseCarousel" data-bs-slide-to="3" aria-label="Slide 4: VS High Volatility Positions"></button>
+          <button type="button" data-bs-target="#heroShowcaseCarousel" data-bs-slide-to="4" aria-label="Slide 5: Initial Positions Adjustments"></button>
+          <button type="button" data-bs-target="#heroShowcaseCarousel" data-bs-slide-to="5" aria-label="Slide 6: Clone and Test Adjustments"></button>
+          <button type="button" data-bs-target="#heroShowcaseCarousel" data-bs-slide-to="6" aria-label="Slide 7: Import and Export"></button>
+          <button type="button" data-bs-target="#heroShowcaseCarousel" data-bs-slide-to="7" aria-label="Slide 8: IV Skew"></button>
+          <button type="button" data-bs-target="#heroShowcaseCarousel" data-bs-slide-to="8" aria-label="Slide 9: Covered Call"></button>
+          <button type="button" data-bs-target="#heroShowcaseCarousel" data-bs-slide-to="9" aria-label="Slide 10: Intrady and last day behaviour"></button>
+          <button type="button" data-bs-target="#heroShowcaseCarousel" data-bs-slide-to="10" aria-label="Slide 11: Partial closing"></button>
+		  <button type="button" data-bs-target="#heroShowcaseCarousel" data-bs-slide-to="11" aria-label="Slide 12: Try and explore"></button>
         </div>
 
         <div class="carousel-inner">
-          <!-- SLIDE 1: 2D IV SKEW & TERM STRUCTURE 
-          <div class="carousel-item active">
-            <img src="./slide-1.png" alt="2D Volatility Surface and IV Skew editor" class="showcase-img slide-capture" data-caption="Edit your own 2D IV Skew & Term Structure or use built-in presets">
-            <div class="fallback-preview d-none" role="img" aria-label="2D Volatility Surface Preview">
-              <svg viewBox="0 0 960 295" class="w-100 h-auto rounded" style="background-color: #0b1120; border: 1px solid #1e293b;">
-                <g stroke="#1e293b" stroke-width="1">
-                  <line x1="70" y1="45" x2="910" y2="45" />
-                  <line x1="70" y1="115" x2="910" y2="115" />
-                  <line x1="70" y1="185" x2="910" y2="185" />
-                  <line x1="70" y1="255" x2="910" y2="255" />
-                  <line x1="490" y1="25" x2="490" y2="265" stroke="#475569" stroke-width="1.5" />
-                </g>
-                <g fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="11" text-anchor="end">
-                  <text x="60" y="49">55%</text>
-                  <text x="60" y="119">42%</text>
-                  <text x="60" y="189">30%</text>
-                  <text x="60" y="259">22%</text>
-                </g>
-                <path d="M 90,52 C 230,110 360,160 490,187 C 620,212 760,218 890,214" fill="none" stroke="#38bdf8" stroke-width="3.2" />
-                <path d="M 90,98 C 230,142 360,180 490,200 C 620,218 760,224 890,220" fill="none" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="6,5" />
-                <circle cx="340" cy="153" r="6" fill="#f97316" stroke="#ffffff" stroke-width="1.5" />
-                <circle cx="410" cy="171" r="6" fill="#f97316" stroke="#ffffff" stroke-width="1.5" />
-                <circle cx="575" cy="202" r="6" fill="#f97316" stroke="#ffffff" stroke-width="1.5" />
-                <circle cx="645" cy="211" r="6" fill="#f97316" stroke="#ffffff" stroke-width="1.5" />
-                <text x="90" y="22" fill="#38bdf8" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="600">IV(x,T) = 120x² - 45x + 30% - 10ΔT  (Index Skew Preset)</text>
-              </svg>
-            </div>
-            <div class="slide-caption-bar">
-              <div class="slide-caption-pill">
-                <i class="fa-solid fa-wave-square text-info"></i>
-                <span>Edit your own 2D IV Skew &amp; Term Structure or use built-in presets</span>
-              </div>
-            </div>
-          </div>-->
-
-          <!-- SLIDE 2: INTRADAY T+X TIME DECAY 
-          <div class="carousel-item">
-            <img src="./slide-2.png" alt="Intraday T+x Theta time decay simulation" class="showcase-img slide-capture" data-caption="Scrub calendar days & intraday session minutes to watch T+x Theta decay">
-            <div class="fallback-preview d-none" role="img" aria-label="Intraday Time Decay Preview">
-              <svg viewBox="0 0 960 295" class="w-100 h-auto rounded" style="background-color: #0b1120; border: 1px solid #1e293b;">
-                <g stroke="#1e293b" stroke-width="1">
-                  <line x1="70" y1="55" x2="910" y2="55" />
-                  <line x1="70" y1="150" x2="910" y2="150" stroke="#475569" stroke-width="1.5" />
-                  <line x1="70" y1="245" x2="910" y2="245" />
-                </g>
-                <g fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="11" text-anchor="end">
-                  <text x="60" y="59">+$250</text>
-                  <text x="60" y="154">$0</text>
-                  <text x="60" y="249">-$250</text>
-                </g>
-                <polyline fill="none" stroke="#f97316" stroke-width="3" points="90,238 260,238 330,68 650,68 720,238 890,238" />
-                <path d="M 90,228 C 240,202 340,110 490,108 C 640,110 740,202 890,228" fill="none" stroke="#f97316" stroke-width="2.2" stroke-dasharray="6,5" />
-                <line x1="490" y1="25" x2="490" y2="265" stroke="#e2e8f0" stroke-width="1.5" stroke-dasharray="3,4" />
-                <text x="490" y="20" fill="#f8fafc" font-family="JetBrains Mono, monospace" font-size="11" text-anchor="middle">T+18d (42 DTE) &bull; Spot 100.00</text>
-              </svg>
-            </div>
-            <div class="slide-caption-bar">
-              <div class="slide-caption-pill">
-                <i class="fa-regular fa-clock text-warning"></i>
-                <span>Scrub calendar days &amp; intraday session minutes to watch T+x Theta decay</span>
-              </div>
-            </div>
-          </div>-->
 
           <!-- SLIDE 1: COMPARE MULTIPLE STRATEGIES -->
           <div class="carousel-item active">
-            <img src="slide-1.png" alt="Overlay multiple option strategies side by side" class="showcase-img slide-capture" data-caption="Overlay multiple strategies & adjustments side by side on one chart">
-            
-			<!--
-			<div class="fallback-preview d-none" role="img" aria-label="Multi-Strategy Overlay Preview">
-              <svg viewBox="0 0 960 295" class="w-100 h-auto rounded" style="background-color: #0b1120; border: 1px solid #1e293b;">
-                <g stroke="#1e293b" stroke-width="1">
-                  <line x1="70" y1="150" x2="910" y2="150" stroke="#475569" stroke-width="1.5" />
-                </g>
-                <polyline fill="none" stroke="#f97316" stroke-width="2.8" points="90,228 250,228 320,84 660,84 730,228 890,228" />
-                <polyline fill="none" stroke="#3b82f6" stroke-width="2.8" points="90,248 310,248 490,44 670,248 890,248" />
-                <text x="90" y="22" fill="#f97316" font-family="Inter, sans-serif" font-size="11" font-weight="600">&#9679; #1 Iron Condor</text>
-                <text x="220" y="22" fill="#3b82f6" font-family="Inter, sans-serif" font-size="11" font-weight="600">&#9679; #2 Iron Butterfly</text>
-              </svg>
-            </div>
-			-->
+            <img src="./img/slide-1.png" alt="Overlay multiple option strategies side by side" class="showcase-img slide-capture" data-caption="Overlay multiple strategies & adjustments side by side on one chart">
             <div class="slide-caption-bar">
               <div class="slide-caption-pill">
                 <i class="fa-solid fa-layer-group text-primary"></i>
@@ -412,93 +388,130 @@
             </div>
           </div>
 
-          <!-- SLIDE 4: REALISTIC ORDER FLOW & P&L TRACKING 
+          <!-- SLIDE 2: CALENDARS -->
           <div class="carousel-item">
-            <img src="./slide-4.png" alt="Draft, Open, and Close order execution workflow with Realized and Unrealized P&L" class="showcase-img slide-capture" data-caption="Design in Draft, lock entries with Open, and close legs to track Realized P&L">
-            <div class="fallback-preview d-none" role="img" aria-label="Order Execution & P&L Breakdown Preview">
-              <svg viewBox="0 0 960 295" class="w-100 h-auto rounded" style="background-color: #0b1120; border: 1px solid #1e293b;">
-                <rect x="80" y="40" width="800" height="44" rx="6" fill="#161b22" stroke="#30363d" />
-                <text x="105" y="67" fill="#22c55e" font-family="JetBrains Mono, monospace" font-size="12" font-weight="600">Realized P&amp;L: +$145.00</text>
-                <text x="345" y="67" fill="#38bdf8" font-family="JetBrains Mono, monospace" font-size="12" font-weight="600">Unrealized P&amp;L: +$68.00</text>
-                <text x="615" y="67" fill="#f8fafc" font-family="JetBrains Mono, monospace" font-size="12" font-weight="700">Total P&amp;L: +$213.00</text>
-
-                <rect x="80" y="105" width="800" height="42" rx="6" fill="#111827" stroke="#1e293b" />
-                <text x="105" y="131" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="11.5">PUT  -1   90.0   2027-03-19   Open: 3.16   Close: 1.71   [Closed]</text>
-
-                <rect x="80" y="159" width="800" height="42" rx="6" fill="#111827" stroke="#1e293b" />
-                <text x="105" y="185" fill="#e2e8f0" font-family="JetBrains Mono, monospace" font-size="11.5">PUT  -1   87.5   2027-03-19   Open: 2.74   BS: 2.06      [Open &rarr; Close]</text>
-              </svg>
-            </div>
+            <img src="./img/slide-2.png" alt="Create Calendars with different expirations in legs" class="showcase-img slide-capture" data-caption="Create Calendars with different expirations in legs">
             <div class="slide-caption-bar">
               <div class="slide-caption-pill">
-                <i class="fa-solid fa-check-double text-success"></i>
-                <span>Design in Draft, lock entries with Open, and close legs to track Realized P&amp;L</span>
+                <i class="fa-solid fa-calendar-days text-info"></i>
+                <span>Create Calendars with different expirations in legs</span>
               </div>
             </div>
           </div>
-        </div>-->
 
-          <!-- SLIDE 2: MULTIPLE EXPIRATION POSITIONS -->
+          <!-- SLIDE 3: LOW VOLATILITY -->
           <div class="carousel-item">
-            <img src="./slide-2.png" alt="Open positions with different expirations per leg" class="showcase-img slide-capture" data-caption="Design in Draft, lock entries with Open, and close legs to track Realized P&L">
-            
-			<!--
-			<div class="fallback-preview d-none" role="img" aria-label="Order Execution & P&L Breakdown Preview">
-              <svg viewBox="0 0 960 295" class="w-100 h-auto rounded" style="background-color: #0b1120; border: 1px solid #1e293b;">
-                <rect x="80" y="40" width="800" height="44" rx="6" fill="#161b22" stroke="#30363d" />
-                <text x="105" y="67" fill="#22c55e" font-family="JetBrains Mono, monospace" font-size="12" font-weight="600">Realized P&amp;L: +$145.00</text>
-                <text x="345" y="67" fill="#38bdf8" font-family="JetBrains Mono, monospace" font-size="12" font-weight="600">Unrealized P&amp;L: +$68.00</text>
-                <text x="615" y="67" fill="#f8fafc" font-family="JetBrains Mono, monospace" font-size="12" font-weight="700">Total P&amp;L: +$213.00</text>
-
-                <rect x="80" y="105" width="800" height="42" rx="6" fill="#111827" stroke="#1e293b" />
-                <text x="105" y="131" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="11.5">PUT  -1   90.0   2027-03-19   Open: 3.16   Close: 1.71   [Closed]</text>
-
-                <rect x="80" y="159" width="800" height="42" rx="6" fill="#111827" stroke="#1e293b" />
-                <text x="105" y="185" fill="#e2e8f0" font-family="JetBrains Mono, monospace" font-size="11.5">PUT  -1   87.5   2027-03-19   Open: 2.74   BS: 2.06      [Open &rarr; Close]</text>
-              </svg>
-            </div>
-			-->
-
+            <img src="./img/slide-3.png" alt="Check the profile of your position opened with low Volatility ..." class="showcase-img slide-capture" data-caption="Check the profile of your position opened with low Volatility ...">
             <div class="slide-caption-bar">
               <div class="slide-caption-pill">
-                <i class="fa-solid fa-check-double text-success"></i>
-                <span>Open positions with different expirations per leg</span>
+                <i class="fa-solid fa-sliders text-info"></i>
+                <span>Check the profile of your position opened with low Volatility ...</span>
               </div>
             </div>
           </div>
-        </div>
 
-           <!-- SLIDE 3: TIME & VOLATILITY SLIDER -->
+          <!-- SLIDE 4: HIGH VOLATILITY -->
           <div class="carousel-item">
-            <img src="./slide-3.png" alt="Use Date &amp; Volatility slider to check how it impacts your position" class="showcase-img slide-capture" data-caption="Design in Draft, lock entries with Open, and close legs to track Realized P&L">
-            
-			<!--
-			<div class="fallback-preview d-none" role="img" aria-label="Order Execution & P&L Breakdown Preview">
-              <svg viewBox="0 0 960 295" class="w-100 h-auto rounded" style="background-color: #0b1120; border: 1px solid #1e293b;">
-                <rect x="80" y="40" width="800" height="44" rx="6" fill="#161b22" stroke="#30363d" />
-                <text x="105" y="67" fill="#22c55e" font-family="JetBrains Mono, monospace" font-size="12" font-weight="600">Realized P&amp;L: +$145.00</text>
-                <text x="345" y="67" fill="#38bdf8" font-family="JetBrains Mono, monospace" font-size="12" font-weight="600">Unrealized P&amp;L: +$68.00</text>
-                <text x="615" y="67" fill="#f8fafc" font-family="JetBrains Mono, monospace" font-size="12" font-weight="700">Total P&amp;L: +$213.00</text>
-
-                <rect x="80" y="105" width="800" height="42" rx="6" fill="#111827" stroke="#1e293b" />
-                <text x="105" y="131" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="11.5">PUT  -1   90.0   2027-03-19   Open: 3.16   Close: 1.71   [Closed]</text>
-
-                <rect x="80" y="159" width="800" height="42" rx="6" fill="#111827" stroke="#1e293b" />
-                <text x="105" y="185" fill="#e2e8f0" font-family="JetBrains Mono, monospace" font-size="11.5">PUT  -1   87.5   2027-03-19   Open: 2.74   BS: 2.06      [Open &rarr; Close]</text>
-              </svg>
-            </div>
-			-->
-
+            <img src="./img/slide-4.png" alt="... VS created with higher Volatility" class="showcase-img slide-capture" data-caption="... VS created with higher Volatility">
             <div class="slide-caption-bar">
               <div class="slide-caption-pill">
-                <i class="fa-solid fa-check-double text-success"></i>
-                <span>Use Date &amp; Volatility slider to check how it impacts your position</span>
+                <i class="fa-solid fa-scale-balanced text-warning"></i>
+                <span>... VS created with higher Volatility</span>
               </div>
             </div>
           </div>
-        </div>
 
-		<button class="carousel-control-prev" type="button" data-bs-target="#heroShowcaseCarousel" data-bs-slide="prev">
+          <!-- SLIDE 5: ADJUSTMENT I -->
+          <div class="carousel-item">
+            <img src="./img/slide-5.png" alt="Test possible adjustments to your position ..." class="showcase-img slide-capture" data-caption="Test possible adjustments to your position ...">
+            <div class="slide-caption-bar">
+              <div class="slide-caption-pill">
+                <i class="fa-solid fa-chart-line text-success"></i>
+                <span>Test possible adjustments to your position ...</span>
+              </div>
+            </div>
+          </div>
+		  
+          <!-- SLIDE 6: ADJUSTMENT II -->
+          <div class="carousel-item">
+            <img src="./img/slide-6.png" alt="... cloning the initial position and adding legs to the new card" class="showcase-img slide-capture" data-caption="... cloning the initial position and adding legs to the new card">
+            <div class="slide-caption-bar">
+              <div class="slide-caption-pill">
+                <i class="fa-solid fa-arrow-trend-up text-success"></i>
+                <span>... cloning the initial position and adding legs to the new card</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- SLIDE 7: IMPORT AND EXPORT -->
+          <div class="carousel-item">
+            <img src="./img/slide-7.png" alt="Export to your local computer in text format and come back later importing it" class="showcase-img slide-capture" data-caption="Export to your local computer in text format and come back later importing it">
+            <div class="slide-caption-bar">
+              <div class="slide-caption-pill">
+                <i class="fa-solid fa-shield-halved text-info"></i>
+                <span>Export to your local computer in text format and come back later importing it</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- SLIDE 8: IV Skew -->
+          <div class="carousel-item">
+            <img src="./img/slide-8.png" alt="Integrated IV Skew editor with predefined profiles including calendar events" class="showcase-img slide-capture" data-caption="Integrated IV Skew editor with predefined profiles including calendar events">
+            <div class="slide-caption-bar">
+              <div class="slide-caption-pill">
+                <i class="fa-solid fa-temperature-arrow-up text-warning"></i>
+                <span>Integrated IV Skew editor with predefined profiles including calendar events</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- SLIDE 9: Covered Call -->
+          <div class="carousel-item">
+            <img src="./img/slide-9.png" alt="Support for stocks and futures ... and covered calls" class="showcase-img slide-capture" data-caption="Support for stocks and futures ... and covered calls">
+            <div class="slide-caption-bar">
+              <div class="slide-caption-pill">
+                <i class="fa-solid fa-temperature-arrow-up text-warning"></i>
+                <span>Support for stocks and futures ... and covered calls</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- SLIDE 10: Intraday -->
+          <div class="carousel-item">
+            <img src="./img/slide-10.png" alt="Check Intraday or last day behaviour with the time slider" class="showcase-img slide-capture" data-caption="Check Intraday or last day behaviour with the time slider">
+            <div class="slide-caption-bar">
+              <div class="slide-caption-pill">
+                <i class="fa-solid fa-clock-rotate-left text-warning"></i>
+                <span>Check Intraday or last day behaviour with the time slider</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- SLIDE 11: Partial closing -->
+          <div class="carousel-item">
+            <img src="./img/slide-11.png" alt="Support for partial closing in your positions with X contracts" class="showcase-img slide-capture" data-caption="Support for partial closing in your positions with X contracts">
+            <div class="slide-caption-bar">
+              <div class="slide-caption-pill">
+                <i class="fa-solid fa-shield-halved text-info"></i>
+                <span>Support for partial closing in your positions with X contracts</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- SLIDE 12: Much more -->
+          <div class="carousel-item">
+            <img src="./img/slide-12.png" alt="Try and explore its possibilities" class="showcase-img slide-capture" data-caption="Try and explore its possibilities">
+            <div class="slide-caption-bar">
+              <div class="slide-caption-pill">
+                <i class="fa-solid fa-wave-square text-info"></i>
+                <span>Try and explore its possibilities</span>
+              </div>
+            </div>
+          </div>
+
+		</div>
+
+        <button class="carousel-control-prev" type="button" data-bs-target="#heroShowcaseCarousel" data-bs-slide="prev">
           <span class="carousel-control-prev-icon" aria-hidden="true"></span>
           <span class="visually-hidden">Previous</span>
         </button>
@@ -631,7 +644,9 @@
         <div>
           <span class="text-light fw-medium">&copy; 2026 Manuel Mata Rueda</span>
           <span class="mx-1">&bull;</span>
-          <span>Released under the <a href="https://github.com/manuelmatarueda/options-risk-simulator/blob/main/LICENSE" target="_blank" rel="noopener" class="footer-link">MIT License</a></span>
+          <span>100% AI-Generated Code</span>
+		  <span class="mx-1">&bull;</span>
+		  <span>Released under the <a href="https://github.com/manuelmatarueda/options-risk-simulator/blob/main/LICENSE" target="_blank" rel="noopener" class="footer-link">MIT License</a></span>
         </div>
         <div>
           <a href="https://github.com/manuelmatarueda/options-risk-simulator/issues" target="_blank" rel="noopener" class="footer-link">
