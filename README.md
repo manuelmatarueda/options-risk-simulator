@@ -45,6 +45,22 @@
 | :---: | :---: |
 | ![Low Volatility](./img/slide-3.png) | ![High Volatility](./img/slide-4.png) |
 
+| Adjustmens | Clone and modify your positions |
+| :---: | :---: |
+| ![Low Volatility](./img/slide-5.png) | ![High Volatility](./img/slide-6.png) |
+
+| JSON export/import support | IV Skew editor |
+| :---: | :---: |
+| ![Low Volatility](./img/slide-7.png) | ![High Volatility](./img/slide-8.png) |
+
+| Stocks and Futures support | 0DTE and last day T+x behaviour |
+| :---: | :---: |
+| ![Low Volatility](./img/slide-9.png) | ![High Volatility](./img/slide-10.png) |
+
+| Partial closing on multiple contracts per leg | Give it a try |
+| :---: | :---: |
+| ![Low Volatility](./img/slide-11.png) | ![High Volatility](./img/slide-12.png) |
+
 ---
 
 ## 🛠️ Quick Start Guide
