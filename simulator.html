@@ -842,7 +842,7 @@
       // =========================================================================
 
       class Leg {
-        constructor({ id = generateId('leg'), status, quantity = 1, price, openPrice, entryPrice = 0, multiplier = 100, openDate = '', closeDate = '', closePrice = null }) {
+        constructor({ id = generateId('leg'), status = 'open', quantity = 1, price, openPrice, entryPrice = 0, multiplier = 100, openDate = '', closeDate = '', closePrice = null }) {
           this.id = id;
           this.quantity = Number(quantity);
           if (openPrice !== undefined) {
@@ -904,14 +904,16 @@
           return round2(this.realizedPnL() + this.unrealizedPnL(underlyingPrice));
         }
 
-        payoffAtDate(underlyingPrice) {
+        payoffAtDate(underlyingPrice, targetDate = null, riskFreeRate = 0.025, dividendYield = 0, overrideIv = null, roundToTick = true) {
           if (this.isClosed()) return this.realizedPnL();
-          return round2((underlyingPrice - this.openPrice) * this.quantity * this.multiplier);
+          const pnl = (underlyingPrice - this.openPrice) * this.quantity * this.multiplier;
+          return roundToTick ? round2(pnl) : pnl;
         }
 
-        payoffAtExpiration(underlyingPrice) {
+        payoffAtExpiration(underlyingPrice, riskFreeRate = 0.025, dividendYield = 0, referenceExpirationDate = null, overrideIv = null, roundToTick = true) {
           if (this.isClosed()) return this.realizedPnL();
-          return round2((underlyingPrice - this.openPrice) * this.quantity * this.multiplier);
+          const pnl = (underlyingPrice - this.openPrice) * this.quantity * this.multiplier;
+          return roundToTick ? round2(pnl) : pnl;
         }
 
         toJSON() {
@@ -980,8 +982,8 @@
           return buildSimTimestamp(this.expirationDate, this.expirationTime);
         }
 
-        // Exact Black-Scholes theoretical value rounded to 2 decimals
-        theoreticalPrice(S, targetDate, r = 0.025, q = 0, overrideIv = null) {
+        // Exact Black-Scholes theoretical value (roundToTick=true for UI/orders, false for smooth chart curves)
+        theoreticalPrice(S, targetDate, r = 0.025, q = 0, overrideIv = null, roundToTick = true) {
           const target = targetDate instanceof Date ? targetDate : new Date(targetDate);
           const expTimestamp = this.expiration;
           const T = (expTimestamp.getTime() - target.getTime()) / MS_PER_YEAR;
@@ -1009,12 +1011,12 @@
             }
           }
 
-          return round2(rawPrice);
+          return roundToTick ? round2(rawPrice) : rawPrice;
         }
 
         unrealizedPnL(underlyingPrice, targetDate, riskFreeRate = 0.025, dividendYield = 0) {
           if (this.isClosed() || this.isDraft()) return 0;
-          const currentVal = this.theoreticalPrice(underlyingPrice, targetDate, riskFreeRate, dividendYield);
+          const currentVal = this.theoreticalPrice(underlyingPrice, targetDate, riskFreeRate, dividendYield, null, true);
           return round2((currentVal - this.openPrice) * this.quantity * this.multiplier);
         }
 
@@ -1022,17 +1024,19 @@
           return round2(this.realizedPnL() + this.unrealizedPnL(underlyingPrice, targetDate, riskFreeRate, dividendYield));
         }
 
-        payoffAtDate(underlyingPrice, targetDate, riskFreeRate = 0.025, dividendYield = 0, overrideIv = null) {
+        payoffAtDate(underlyingPrice, targetDate, riskFreeRate = 0.025, dividendYield = 0, overrideIv = null, roundToTick = true) {
           if (this.isClosed()) return this.realizedPnL();
-          const currentVal = this.theoreticalPrice(underlyingPrice, targetDate, riskFreeRate, dividendYield, overrideIv);
-          return round2((currentVal - this.openPrice) * this.quantity * this.multiplier);
+          const currentVal = this.theoreticalPrice(underlyingPrice, targetDate, riskFreeRate, dividendYield, overrideIv, roundToTick);
+          const pnl = (currentVal - this.openPrice) * this.quantity * this.multiplier;
+          return roundToTick ? round2(pnl) : pnl;
         }
 
-        payoffAtExpiration(underlyingPrice, riskFreeRate = 0.025, dividendYield = 0, referenceExpirationDate = null, overrideIv = null) {
+        payoffAtExpiration(underlyingPrice, riskFreeRate = 0.025, dividendYield = 0, referenceExpirationDate = null, overrideIv = null, roundToTick = true) {
           if (this.isClosed()) return this.realizedPnL();
           const evalDate = referenceExpirationDate ? new Date(referenceExpirationDate) : this.expiration;
-          const valAtRef = this.theoreticalPrice(underlyingPrice, evalDate, riskFreeRate, dividendYield, overrideIv);
-          return round2((valAtRef - this.openPrice) * this.quantity * this.multiplier);
+          const valAtRef = this.theoreticalPrice(underlyingPrice, evalDate, riskFreeRate, dividendYield, overrideIv, roundToTick);
+          const pnl = (valAtRef - this.openPrice) * this.quantity * this.multiplier;
+          return roundToTick ? round2(pnl) : pnl;
         }
 
         toJSON() {
@@ -1226,31 +1230,21 @@
           return earliest;
         }
 
-        payoffAtDate(underlyingPrice, targetTs, riskFreeRate) {
+        payoffAtDate(underlyingPrice, targetTs, riskFreeRate, roundToTick = true) {
           let sum = 0;
           for (const leg of this.legs) {
-            if (leg instanceof Option && !leg.isClosed()) {
-              const ivAtX = computeSurfaceIvForLeg(leg.strike, leg.expirationDate, leg.expirationTime, underlyingPrice);
-              sum += leg.payoffAtDate(underlyingPrice, targetTs, riskFreeRate, 0, ivAtX);
-            } else {
-              sum += leg.payoffAtDate(underlyingPrice, targetTs, riskFreeRate, 0);
-            }
+            sum += leg.payoffAtDate(underlyingPrice, targetTs, riskFreeRate, 0, null, roundToTick);
           }
-          return round2(sum);
+          return roundToTick ? round2(sum) : sum;
         }
 
-        payoffAtExpiration(underlyingPrice, riskFreeRate, earliestExp = null) {
+        payoffAtExpiration(underlyingPrice, riskFreeRate, earliestExp = null, roundToTick = true) {
           const refExp = earliestExp || this.getEarliestOpenExpiration();
           let sum = 0;
           for (const leg of this.legs) {
-            if (leg instanceof Option && !leg.isClosed()) {
-              const ivAtX = computeSurfaceIvForLeg(leg.strike, leg.expirationDate, leg.expirationTime, underlyingPrice);
-              sum += leg.payoffAtExpiration(underlyingPrice, riskFreeRate, 0, refExp, ivAtX);
-            } else {
-              sum += leg.payoffAtExpiration(underlyingPrice, riskFreeRate, 0, refExp);
-            }
+            sum += leg.payoffAtExpiration(underlyingPrice, riskFreeRate, 0, refExp, null, roundToTick);
           }
-          return round2(sum);
+          return roundToTick ? round2(sum) : sum;
         }
 
         buildPlotlyTraces(priceGrid, simTimestamp, riskFreeRate) {
@@ -1262,8 +1256,8 @@
 
           for (let i = 0; i < priceGrid.length; i++) {
             const S = priceGrid[i];
-            simY.push(this.payoffAtDate(S, simTimestamp, riskFreeRate));
-            expY.push(this.payoffAtExpiration(S, riskFreeRate, earliestExp));
+            simY.push(this.payoffAtDate(S, simTimestamp, riskFreeRate, false));
+            expY.push(this.payoffAtExpiration(S, riskFreeRate, earliestExp, false));
           }
 
           return [
